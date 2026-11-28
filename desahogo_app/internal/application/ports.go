@@ -175,6 +175,9 @@ type CopyPlan struct {
 	Files int
 	// LargestFile is the length of the biggest regular file.
 	LargestFile int64
+	// Fingerprint identifies the tree as it is now: every entry's path and
+	// type, and each file's size and modification time.
+	Fingerprint Digest
 }
 
 // CopyProgress is reported while one tree is copied; counters are cumulative
@@ -189,6 +192,8 @@ type CopyProgress struct {
 type CopyReport struct {
 	Files int
 	Bytes int64
+	// Fingerprint identifies the source tree that was copied, like CopyPlan's.
+	Fingerprint Digest
 	// Warnings lists items that were skipped or not fully preserved.
 	Warnings []CleanFailure
 }

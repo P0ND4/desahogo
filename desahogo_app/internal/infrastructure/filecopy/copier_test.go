@@ -56,8 +56,9 @@ func TestPlanMeasuresRegularFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := application.CopyPlan{Bytes: 3<<20 + 17 + 1000 + 10, Files: 4, LargestFile: 3<<20 + 17}
-	if plan != want {
+	want := application.CopyPlan{Bytes: 3<<20 + 17 + 1000 + 10, Files: 4, LargestFile: 3<<20 + 17,
+		Fingerprint: plan.Fingerprint}
+	if plan != want || plan.Fingerprint == (application.Digest{}) {
 		t.Fatalf("plan = %+v, want %+v", plan, want)
 	}
 }
@@ -100,6 +101,41 @@ func TestCopyFolderPreservesContentModesTimesAndSymlinks(t *testing.T) {
 	}
 	if target, _ := os.Readlink(filepath.Join(dst, "link")); target != "/etc/hosts" {
 		t.Fatalf("link target = %q", target)
+	}
+}
+
+func TestFingerprintChangesWhenTheTreeChanges(t *testing.T) {
+	src := tree(t)
+	ctx := context.Background()
+	rep, err := Copier{}.Copy(ctx, src, filepath.Join(t.TempDir(), "Trip"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := Copier{}.Plan(ctx, src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What was copied and verified is exactly what is there now.
+	if rep.Fingerprint != plan.Fingerprint {
+		t.Fatal("the copy's fingerprint differs from the unchanged original's")
+	}
+	changes := []func(){
+		func() { write(t, filepath.Join(src, "sub", "new.txt"), []byte("n"), 0o644) },
+		func() { _ = os.Chtimes(filepath.Join(src, "a.jpg"), stamp, stamp.Add(time.Second)) },
+		func() { write(t, filepath.Join(src, "empty.txt"), []byte("now with data"), 0o644) },
+		func() { _ = os.Remove(filepath.Join(src, "link")) },
+	}
+	seen := map[application.Digest]bool{plan.Fingerprint: true}
+	for i, change := range changes {
+		change()
+		p, err := Copier{}.Plan(ctx, src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if seen[p.Fingerprint] {
+			t.Fatalf("change %d did not change the fingerprint", i)
+		}
+		seen[p.Fingerprint] = true
 	}
 }
 

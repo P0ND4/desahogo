@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 
@@ -30,8 +31,9 @@ type fakeCopier struct {
 	failOn map[string]error
 	copies [][2]string
 	log    *[]string
-	// beforeCopy runs at the start of every Copy.
+	// beforeCopy runs at the start of every Copy; afterCopy once it succeeded.
 	beforeCopy func()
+	afterCopy  func(src string)
 }
 
 func (c *fakeCopier) Plan(_ context.Context, src string) (CopyPlan, error) {
@@ -58,7 +60,10 @@ func (c *fakeCopier) Copy(ctx context.Context, src, dst string, progress func(Co
 	p := c.plans[src]
 	progress(CopyProgress{BytesCopied: p.Bytes, BytesVerified: p.Bytes, CurrentPath: src})
 	c.copies = append(c.copies, [2]string{src, dst})
-	return CopyReport{Files: p.Files, Bytes: p.Bytes, Warnings: []CleanFailure{}}, nil
+	if c.afterCopy != nil {
+		c.afterCopy(src)
+	}
+	return CopyReport{Files: p.Files, Bytes: p.Bytes, Fingerprint: p.Fingerprint, Warnings: []CleanFailure{}}, nil
 }
 
 // orderedBin records trashed paths in the shared log.
@@ -211,6 +216,34 @@ func TestMoveFailedCopyNeverTrashesTheOriginal(t *testing.T) {
 	}
 	if len(res.Failures) != 1 || res.Failures[0].Path != movie || len(res.Moved) != 1 || res.Moved[0].Source != trip {
 		t.Fatalf("result = %+v", res)
+	}
+}
+
+func TestMoveKeepsTheOriginalWhenItChangedDuringTheMove(t *testing.T) {
+	f := newMoveFixture(t)
+	trip := filepath.Join(f.home, "Movies", "Trip")
+	movie := filepath.Join(f.home, "Movies", "film.mp4")
+	// A file was added to the folder after it was copied and verified.
+	f.copier.afterCopy = func(src string) {
+		if src == trip {
+			p := f.copier.plans[trip]
+			p.Fingerprint[0] ^= 1
+			f.copier.plans[trip] = p
+		}
+	}
+	res, err := f.svc.Move(context.Background(), []string{trip, movie}, f.t7, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"copy " + trip, "copy " + movie, "trash " + movie}; !reflect.DeepEqual(*f.log, want) {
+		t.Fatalf("order = %v, want %v", *f.log, want)
+	}
+	if len(res.Failures) != 1 || res.Failures[0].Path != trip || res.Failures[0].Destination != filepath.Join(f.t7, "Trip") ||
+		!strings.Contains(res.Failures[0].Reason, "changed during the move") {
+		t.Fatalf("failures = %+v", res.Failures)
+	}
+	if len(res.Moved) != 1 || res.Moved[0].Source != movie {
+		t.Fatalf("moved = %+v", res.Moved)
 	}
 }
 
