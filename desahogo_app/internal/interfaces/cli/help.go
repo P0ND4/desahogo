@@ -22,7 +22,8 @@ Nothing is deleted permanently from the command line: cleaning only moves
 items to the Trash, and only with --yes. Without --yes every command is a dry
 run. It never prompts and never uses the network.
 
-Exit codes: 0 ok, 1 error, 2 usage error.
+Exit codes: 0 ok, 1 error (also when some items could not be moved),
+2 usage error.
 Run "desahogo help <command>" for the options and examples of a command.
 `)
 	return b.String()
