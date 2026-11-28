@@ -1,5 +1,5 @@
 // Pure helpers for the Recommendations section. No React here.
-import type {Recommendation} from './types'
+import type {Recommendation, RecommendationItem} from './types'
 
 export const TIME_MACHINE_ID = 'time_machine_snapshots'
 
@@ -25,9 +25,46 @@ export function groupRecommendations(recs: Recommendation[]): RecommendationGrou
 
 export const isTrash = (r: Recommendation) => r.kind === 'trash'
 
-/** Bytes the action would free: the selected items for Trash recommendations, else the estimate. */
+/** Whether the action applies only to the items the user selects. */
+export const isSelectable = (r: Recommendation) => r.selectable ?? isTrash(r)
+
+/** Items start selected unless the backend marks them as opt-in. */
+export function initialSelection(r: Recommendation): Set<string> {
+  return new Set(r.items.filter(i => !i.deselected).map(i => i.path))
+}
+
+/** Exact commands the action runs: one per selected item for per-item commands, else the fixed ones. */
+export function selectedCommands(r: Recommendation, selected: ReadonlySet<string>): string[] {
+  if (!isSelectable(r) || !r.items.some(i => i.command)) return r.commands
+  return r.items.filter(i => i.command && selected.has(i.path)).map(i => i.command!)
+}
+
+export interface ItemGroup {
+  /** Group key ('' for ungrouped items). */
+  group: string
+  bytes: number
+  items: RecommendationItem[]
+}
+
+/** Groups items by their group key, keeping the order in which groups and items first appear. */
+export function groupItems(items: RecommendationItem[]): ItemGroup[] {
+  const groups = new Map<string, ItemGroup>()
+  for (const it of items) {
+    const key = it.group ?? ''
+    let g = groups.get(key)
+    if (!g) {
+      g = {group: key, bytes: 0, items: []}
+      groups.set(key, g)
+    }
+    g.items.push(it)
+    g.bytes += it.bytes
+  }
+  return [...groups.values()]
+}
+
+/** Bytes the action would free: the selected items for selectable recommendations, else the estimate. */
 export function selectedBytes(r: Recommendation, selected: ReadonlySet<string>): number {
-  if (!isTrash(r)) return r.bytes
+  if (!isSelectable(r)) return r.bytes
   return r.items.reduce((s, it) => s + (selected.has(it.path) ? it.bytes : 0), 0)
 }
 
@@ -46,7 +83,7 @@ export function toggleAll(r: Recommendation, selected: ReadonlySet<string>): Set
 
 export function canApply(r: Recommendation, selected: ReadonlySet<string>): boolean {
   if (!r.available || !r.actionable) return false
-  return !isTrash(r) || r.items.some(it => selected.has(it.path))
+  return !isSelectable(r) || r.items.some(it => selected.has(it.path))
 }
 
 /** Parses a tmutil snapshot date (YYYY-MM-DD-HHMMSS, local time). */

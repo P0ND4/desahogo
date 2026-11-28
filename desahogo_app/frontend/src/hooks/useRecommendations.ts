@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {backend, demoRecommendationParams, errorMessage} from '../lib/backend'
 import type {Recommendation, RecommendationResult, RecommendationsReport} from '../lib/types'
-import {togglePath, toggleAll as toggleAllPaths} from '../lib/recommendations'
+import {initialSelection, isSelectable, togglePath, toggleAll as toggleAllPaths} from '../lib/recommendations'
 
 export type RecommendationsStatus = 'loading' | 'ready' | 'error'
 
@@ -23,8 +23,8 @@ export function useRecommendations() {
     try {
       const r = await backend.getRecommendations()
       setReport(r)
-      // Every Trash item starts selected; the user deselects what to keep.
-      setSelected(Object.fromEntries(r.recommendations.map(x => [x.id, new Set(x.items.map(i => i.path))])))
+      // Items start selected (except opt-in ones); the user deselects what to keep.
+      setSelected(Object.fromEntries(r.recommendations.map(x => [x.id, initialSelection(x)])))
       setStatus('ready')
       if (demoConfirm.current) {
         setConfirming(demoConfirm.current)
@@ -55,7 +55,7 @@ export function useRecommendations() {
     setApplying(r.id)
     setConfirming(null)
     try {
-      const paths = r.kind === 'trash' ? r.items.map(i => i.path).filter(p => selected[r.id]?.has(p)) : []
+      const paths = isSelectable(r) ? r.items.map(i => i.path).filter(p => selected[r.id]?.has(p)) : []
       return await backend.applyRecommendation(r.id, paths)
     } finally {
       setApplying(null)

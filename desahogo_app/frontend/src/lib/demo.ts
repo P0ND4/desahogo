@@ -6,6 +6,7 @@ import type {
   DuplicatesTrashResult, Item, Overview, Recommendation, RecommendationItem, RecommendationsReport, ScanProgress,
   ScanResult, SpaceFolder, SpaceItem,
 } from './types'
+import {isSelectable} from './recommendations'
 
 const HOME = '/Users/you'
 const GB = 1e9
@@ -155,6 +156,53 @@ const simulators = [
   ri(`${HOME}/Library/Developer/CoreSimulator/Devices/9F2A6B3C-1D4E-4F5A-8B6C-7D8E9F0A1B2C`, 2.7, 420, 'iPad Air (iOS 16.4)'),
 ]
 
+const projectItem = (project: string, artifact: string, gb: number, idleDays: number): RecommendationItem => ({
+  ...ri(`${HOME}/Projects/${project}/${artifact}`, gb, idleDays + 10, `${project}/${artifact}`),
+  group: `${HOME}/Projects/${project}`, lastUsedMs: DEMO_NOW - idleDays * DAY,
+})
+const forgottenProjects = [
+  projectItem('shop-web', 'node_modules', 1.8, 210),
+  projectItem('shop-web', '.next', 0.6, 210),
+  projectItem('ml-notebooks', '.venv', 2.4, 140),
+  projectItem('rust-cli', 'target', 3.1, 320),
+  projectItem('inventory-api', 'bin', 0.4, 180),
+  projectItem('inventory-api', 'obj', 0.3, 180),
+]
+const runtimeItem = (id: string, name: string, gb: number, usedDaysAgo: number, newest = false): RecommendationItem => ({
+  path: id, name, bytes: gb * GB, modifiedMs: 0, lastUsedMs: DEMO_NOW - usedDaysAgo * DAY,
+  command: `xcrun simctl runtime delete ${id}`, deselected: newest, note: newest ? 'newest_runtime' : '',
+})
+const simRuntimes = [
+  runtimeItem('B19B1D48-A238-4148-A805-48401E46AD77', 'iOS 26.3.1 (23D8133)', 8.4, 3, true),
+  runtimeItem('0A1B2C3D-0000-4000-8000-000000000001', 'iOS 17.5 (21F79)', 7.1, 240),
+  runtimeItem('0A1B2C3D-0000-4000-8000-000000000002', 'watchOS 10.5 (21T575)', 4.0, 300),
+]
+const android = [
+  ri(`${HOME}/Library/Android/sdk/system-images/android-34/google_apis/arm64-v8a`, 6.2, 200, 'android-34/google_apis/arm64-v8a'),
+  {...ri(`${HOME}/.android/avd/Pixel_8_API_34.avd`, 3.5, 60), deselected: true, note: 'emulator'},
+  {...ri(`${HOME}/.android/avd/Pixel_8_API_34.ini`, 0.000001, 60), deselected: true, note: 'emulator'},
+]
+const ollamaItem = (name: string, gb: number): RecommendationItem =>
+  ({path: name, name, bytes: gb * GB, modifiedMs: 0, command: `ollama rm ${name}`, deselected: true})
+const ollama = [ollamaItem('llama3.1:70b', 39.6), ollamaItem('qwen2.5-coder:7b', 4.7), ollamaItem('nomic-embed-text:latest', 0.27)]
+const lmstudio = [
+  ri(`${HOME}/.lmstudio/models/lmstudio-community/Meta-Llama-3.1-8B-Instruct-GGUF`, 4.9, 130, 'lmstudio-community/Meta-Llama-3.1-8B-Instruct-GGUF'),
+]
+const packageCaches = [
+  {...ri(`${HOME}/.nuget/packages`, 2.9, 5, 'NuGet packages'), group: 'NuGet', note: 'redownload'},
+  {...ri(`${HOME}/Library/Caches/pip/http-v2`, 1.2, 9, 'pip/http-v2'), group: 'pip'},
+  {...ri(`${HOME}/Library/Caches/pip/wheels`, 0.3, 9, 'pip/wheels'), group: 'pip'},
+  {...ri(`${HOME}/.cargo/registry/cache`, 0.8, 30, 'Cargo registry cache'), group: 'Cargo'},
+  {...ri(`${HOME}/Library/Caches/CocoaPods`, 0.6, 50, 'CocoaPods cache'), group: 'CocoaPods'},
+]
+const appCaches = [
+  {...ri(`${HOME}/Library/Application Support/Slack/Cache`, 0.9, 1, 'Slack · Cache'), group: 'Slack'},
+  {...ri(`${HOME}/Library/Application Support/Slack/Service Worker/CacheStorage`, 0.7, 1, 'Slack · CacheStorage'), group: 'Slack'},
+  {...ri(`${HOME}/Library/Application Support/discord/Cache`, 0.4, 2, 'Discord · Cache'), group: 'Discord'},
+  {...ri(`${HOME}/Library/Application Support/Spotify/PersistentCache`, 2.1, 1, 'Spotify · PersistentCache'),
+    group: 'Spotify', deselected: true, note: 'app_running'},
+]
+
 const demoRecommendationList: Recommendation[] = [
   rec({id: 'docker_prune', kind: 'command', bytes: 14.2 * GB, commands: ['docker system prune -f']}),
   rec({id: 'large_old_files', kind: 'trash', bytes: sum(largeOld), items: largeOld}),
@@ -167,6 +215,16 @@ const demoRecommendationList: Recommendation[] = [
     snapshots: ['2026-11-26-091512', '2026-11-27-101204', '2026-11-28-083045'],
     commands: ['tmutil deletelocalsnapshots 2026-11-26-091512', 'tmutil deletelocalsnapshots 2026-11-27-101204',
       'tmutil deletelocalsnapshots 2026-11-28-083045']}),
+  rec({id: 'forgotten_projects', kind: 'trash', bytes: sum(forgottenProjects), items: forgottenProjects}),
+  rec({id: 'simulator_runtimes', kind: 'command', selectable: true, bytes: sum(simRuntimes), items: simRuntimes,
+    commands: simRuntimes.map(i => i.command!)}),
+  rec({id: 'android_emulators', kind: 'trash', bytes: sum(android), items: android}),
+  rec({id: 'ollama_models', kind: 'command', selectable: true, bytes: sum(ollama), items: ollama,
+    commands: ollama.map(i => i.command!)}),
+  rec({id: 'lmstudio_models', kind: 'trash', bytes: sum(lmstudio), items: lmstudio}),
+  rec({id: 'package_caches', kind: 'trash', bytes: sum(packageCaches), items: packageCaches}),
+  rec({id: 'conda_clean', kind: 'command', bytes: 3.3 * GB, commands: ['conda clean --all --yes']}),
+  rec({id: 'app_caches', kind: 'trash', bytes: sum(appCaches), items: appCaches}),
   rec({id: 'xcode_archives', kind: 'trash', available: false, actionable: false, reason: 'nothing_to_clean'}),
 ]
 
@@ -182,7 +240,7 @@ export function demoRecommendations(applied: ReadonlySet<string>): Recommendatio
 export function demoRecommendationBytes(id: string, paths: string[]): number {
   const r = demoRecommendationList.find(x => x.id === id)
   if (!r) return 0
-  return r.kind === 'trash' ? r.items.filter(i => paths.includes(i.path)).reduce((s, i) => s + i.bytes, 0) : r.bytes
+  return isSelectable(r) ? r.items.filter(i => paths.includes(i.path)).reduce((s, i) => s + i.bytes, 0) : r.bytes
 }
 
 const MB = 1e6

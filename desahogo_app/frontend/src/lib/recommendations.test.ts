@@ -1,7 +1,8 @@
 import {describe, expect, it} from 'vitest'
 import type {Recommendation} from './types'
 import {
-  TIME_MACHINE_ID, canApply, groupRecommendations, parseSnapshotDate, selectedBytes, toggleAll, togglePath,
+  TIME_MACHINE_ID, canApply, groupItems, groupRecommendations, initialSelection, isSelectable, parseSnapshotDate,
+  selectedBytes, selectedCommands, toggleAll, togglePath,
 } from './recommendations'
 
 const rec = (over: Partial<Recommendation>): Recommendation => ({
@@ -72,5 +73,46 @@ describe('parseSnapshotDate', () => {
   it('rejects anything else', () => {
     expect(parseSnapshotDate('2026-11-20')).toBeNull()
     expect(parseSnapshotDate('2026-11-20-101530; rm')).toBeNull()
+  })
+})
+
+describe('item commands and default selection', () => {
+  const runtimes = rec({
+    id: 'simulator_runtimes', kind: 'command', selectable: true, bytes: 30, permanent: true,
+    commands: ['xcrun simctl runtime delete A', 'xcrun simctl runtime delete B'],
+    items: [
+      {path: 'A', name: 'iOS 26', bytes: 20, modifiedMs: 0, command: 'xcrun simctl runtime delete A', deselected: true},
+      {path: 'B', name: 'iOS 17', bytes: 10, modifiedMs: 0, command: 'xcrun simctl runtime delete B'},
+    ],
+  })
+  it('treats selectable command recommendations like Trash ones for selection', () => {
+    expect(isSelectable(runtimes)).toBe(true)
+    expect(isSelectable(rec({kind: 'trash'}))).toBe(true)
+    expect(isSelectable(rec({kind: 'command'}))).toBe(false)
+    expect(selectedBytes(runtimes, new Set(['B']))).toBe(10)
+    expect(canApply(runtimes, new Set())).toBe(false)
+    expect(canApply(runtimes, new Set(['B']))).toBe(true)
+  })
+  it('starts with every item selected except the deselected ones', () => {
+    expect([...initialSelection(runtimes)]).toEqual(['B'])
+  })
+  it('lists only the commands of the selected items', () => {
+    expect(selectedCommands(runtimes, new Set(['B']))).toEqual(['xcrun simctl runtime delete B'])
+    expect(selectedCommands(runtimes, new Set())).toEqual([])
+    const fixed = rec({commands: ['conda clean --all --yes']})
+    expect(selectedCommands(fixed, new Set())).toEqual(['conda clean --all --yes'])
+  })
+})
+
+describe('groupItems', () => {
+  const item = (path: string, group?: string) => ({path, name: path, bytes: 1, modifiedMs: 0, group})
+  it('keeps the first-seen order of groups and items', () => {
+    const g = groupItems([item('/p/a/node_modules', '/p/a'), item('/p/b/target', '/p/b'), item('/p/a/dist', '/p/a')])
+    expect(g.map(x => x.group)).toEqual(['/p/a', '/p/b'])
+    expect(g[0].items.map(i => i.path)).toEqual(['/p/a/node_modules', '/p/a/dist'])
+    expect(g[0].bytes).toBe(2)
+  })
+  it('puts ungrouped items in one unnamed group', () => {
+    expect(groupItems([item('/x'), item('/y')])).toEqual([{group: '', bytes: 2, items: [item('/x'), item('/y')]}])
   })
 })
