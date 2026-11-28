@@ -48,6 +48,7 @@ categorías y te muestra exactamente qué está ocupando tu espacio.
 - **Rápida y ligera**: analizador concurrente en Go, seguro con enlaces simbólicos, cuenta los enlaces
   duros una sola vez y usa el tamaño real en disco. La app pesa unos 7 MB.
 - **Privada**: sin acceso a internet, sin telemetría, sin cuentas.
+- **Más herramientas**: recomendaciones, mapa de espacio, duplicados, desinstalador y alertas en la barra de menús. [Ver abajo](#herramientas).
 - **Habla tu idioma**: inglés y español, elegido automáticamente según tu macOS y con selector en la app.
   [Añade el tuyo](CONTRIBUTING.md#add-a-language).
 - **Para cualquier pantalla**: pantalla completa nativa (botón verde o ⌃⌘F), doble clic en la barra
@@ -56,6 +57,32 @@ categorías y te muestra exactamente qué está ocupando tu espacio.
 <div align="center">
 <img src="desahogo_docs/screenshots/scanning.png" alt="Análisis en curso" width="440"/>
 <img src="desahogo_docs/screenshots/clean.png" alt="Limpieza rápida" width="440"/>
+</div>
+
+## Herramientas
+
+Además del análisis, Desahogo tiene una barra lateral con seis herramientas (⌘1–⌘6):
+
+| Herramienta | Qué hace |
+| --- | --- |
+| **Recomendaciones** | Te dice *qué hacer* y lo hace con un clic usando el comando oficial de cada herramienta: `docker system prune`, `brew cleanup`, `xcrun simctl delete unavailable`, soporte de dispositivos y archivos antiguos de Xcode, Descargas que no abres desde hace 90 días y archivos grandes sin tocar desde hace 6 meses. También muestra las **instantáneas locales de Time Machine** y el espacio purgable que Finder no enseña. |
+| **Mapa de espacio** | Un treemap interactivo de todo el disco. Haz clic en una carpeta para abrirla, vuelve con las migas de pan y muestra o manda a la Papelera cualquier carpeta. |
+| **Duplicados** | Encuentra archivos idénticos por tamaño y después por hash. Siempre conserva al menos una copia, marca los clones de APFS (que liberan menos espacio) y te deja elegir qué copias van a la Papelera. |
+| **Desinstalar apps** | Elimina una app junto con sus restos en `~/Library` (Application Support, Caches, Preferences, Containers…), buscados por coincidencia exacta del identificador o del nombre. |
+| **Barra de menús y alertas** | El espacio libre siempre visible en la barra de menús, acciones rápidas y una notificación cuando bajas del umbral (10 GB por defecto). |
+| **Ajustes** | Umbral de aviso, opciones de la barra de menús, seguir abierto al cerrar la ventana e idioma. |
+
+**La seguridad primero:** los archivos siempre van a la Papelera. Las acciones que borran de forma
+permanente (Docker, Homebrew, simuladores, instantáneas) aparecen como *Permanente*, muestran el comando
+exacto que se ejecutará y piden una confirmación explícita. Los comandos salen de una lista cerrada; la
+interfaz solo envía un identificador.
+
+<div align="center">
+<img src="desahogo_docs/screenshots/recommendations.png" alt="Recomendaciones" width="440"/>
+<img src="desahogo_docs/screenshots/map-es.png" alt="Mapa de espacio" width="440"/>
+<br/>
+<img src="desahogo_docs/screenshots/duplicates.png" alt="Duplicados" width="440"/>
+<img src="desahogo_docs/screenshots/uninstaller.png" alt="Desinstalar apps" width="440"/>
 </div>
 
 ## Qué hace la limpieza rápida
@@ -143,6 +170,7 @@ Ver la interfaz en el navegador con datos de demostración (sin Wails):
 ```bash
 cd desahogo_app/frontend && npm install && npm run dev
 # abre http://localhost:5173/?demo=done   (escenas: idle, scanning, done, clean, cleaned)
+# añade &section=recommendations|spaceMap|duplicates|uninstaller|settings para abrir una herramienta
 ```
 
 ## Tests
@@ -162,11 +190,15 @@ desahogo/
 │   ├── main.go                   raíz de composición
 │   ├── internal/
 │   │   ├── domain/               categorías, clasificador, agregación, reglas de limpieza (puro)
-│   │   ├── application/          casos de uso: Scan, QuickClean + puertos
+│   │   ├── application/          casos de uso: Scan, QuickClean, Recommendations, Duplicates, Uninstaller, SpaceMap, Monitor + puertos
 │   │   ├── infrastructure/
 │   │   │   ├── fswalk/           recorrido concurrente de archivos y medidor de tamaño
-│   │   │   └── macos/            Papelera (NSFileManager), espacio en disco, acceso total, ventana
-│   │   └── interfaces/desktop/   bindings de Wails, eventos del análisis y menú
+│   │   │   ├── filehash/         hashes de inicio/fin y completos para duplicados
+│   │   │   ├── execrun/          ejecutor de comandos de una lista cerrada (sin shell)
+│   │   │   ├── appinfo/          datos de las apps (Info.plist, último uso)
+│   │   │   ├── settingsfile/     ajustes en un JSON privado
+│   │   │   └── macos/            Papelera, espacio libre y purgable, acceso total, ventana, barra de menús, notificaciones
+│   │   └── interfaces/desktop/   bindings de Wails, eventos y menús
 │   └── frontend/                 React + TypeScript + Tailwind (atomic design, i18n)
 ├── desahogo_docs/                icono y capturas
 ├── packaging/homebrew/           plantilla del cask

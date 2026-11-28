@@ -9,6 +9,16 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Sidebar navigation with six tools (⌘1–⌘6).
+- **Recommendations**: one-click cleanups with each tool's official command (Docker, Homebrew, unavailable
+  simulators) and Trash-based cleanups (Xcode device support and old archives, old downloads, large old
+  files). Permanent actions show the exact command and need explicit confirmation.
+- **Time Machine**: local snapshots and purgeable space, with an option to delete snapshots.
+- **Space map**: interactive treemap of the whole disk, folder by folder.
+- **Duplicates**: finds identical files by size and hash, keeps at least one copy and flags APFS clones.
+- **Uninstaller**: removes apps together with their leftovers in `~/Library`.
+- **Menu bar and alerts**: free space in the menu bar, quick actions and a low-space notification.
+- **Settings**: alert threshold, menu bar options, keep running when the window is closed, language.
 - Spanish README (`README.es.md`) and a section in both READMEs explaining exactly what quick clean does.
 
 ## [0.2.1] - 2026-11-28
