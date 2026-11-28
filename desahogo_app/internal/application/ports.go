@@ -129,3 +129,26 @@ type CloneInspector interface {
 	// PrivateSize returns the bytes only this file uses; ok is false when unknown.
 	PrivateSize(path string) (size int64, ok bool)
 }
+
+// BundleInfo is what an app bundle's Info.plist says about it.
+type BundleInfo struct {
+	ID          string
+	Name        string
+	DisplayName string
+	Version     string
+}
+
+// BundleReader reads the Info.plist of an app bundle. It never modifies anything.
+type BundleReader interface {
+	ReadBundle(ctx context.Context, appPath string) (BundleInfo, error)
+}
+
+// ProcessLister reports the executable paths of the running processes.
+type ProcessLister interface {
+	Executables(ctx context.Context) ([]string, error)
+}
+
+// AppUsage reports when apps were last opened. Unknown apps are left out.
+type AppUsage interface {
+	LastUsed(ctx context.Context, appPaths []string) map[string]time.Time
+}
