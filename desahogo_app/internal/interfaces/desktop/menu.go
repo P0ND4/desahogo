@@ -15,8 +15,18 @@ type menuText struct {
 }
 
 var menuTranslations = map[string]menuText{
-	"en": {Window: "Window", Minimize: "Minimize", Zoom: "Zoom", FullScreen: "Toggle Full Screen"},
-	"es": {Window: "Ventana", Minimize: "Minimizar", Zoom: "Zoom", FullScreen: "Pantalla completa"},
+	"en":      {Window: "Window", Minimize: "Minimize", Zoom: "Zoom", FullScreen: "Toggle Full Screen"},
+	"es":      {Window: "Ventana", Minimize: "Minimizar", Zoom: "Zoom", FullScreen: "Pantalla completa"},
+	"pt-BR":   {Window: "Janela", Minimize: "Minimizar", Zoom: "Zoom", FullScreen: "Ativar/Desativar Tela Cheia"},
+	"fr":      {Window: "Fenêtre", Minimize: "Placer dans le Dock", Zoom: "Réduire/agrandir", FullScreen: "Activer/désactiver le plein écran"},
+	"de":      {Window: "Fenster", Minimize: "Im Dock ablegen", Zoom: "Zoomen", FullScreen: "Vollbildmodus ein/aus"},
+	"it":      {Window: "Finestra", Minimize: "Contrai", Zoom: "Zoom", FullScreen: "Attiva/disattiva modalità a tutto schermo"},
+	"nl":      {Window: "Venster", Minimize: "Minimaliseer", Zoom: "Zoom", FullScreen: "Schermvullende weergave aan/uit"},
+	"ja":      {Window: "ウインドウ", Minimize: "しまう", Zoom: "拡大/縮小", FullScreen: "フルスクリーンにする/解除"},
+	"zh-Hans": {Window: "窗口", Minimize: "最小化", Zoom: "缩放", FullScreen: "切换全屏幕"},
+	"ko":      {Window: "윈도우", Minimize: "최소화", Zoom: "확대/축소", FullScreen: "전체 화면 전환"},
+	"ru":      {Window: "Окно", Minimize: "Свернуть", Zoom: "Изменить масштаб", FullScreen: "Включить/выключить полноэкранный режим"},
+	"tr":      {Window: "Pencere", Minimize: "Küçült", Zoom: "Büyüt/Küçült", FullScreen: "Tam Ekranı Aç/Kapat"},
 }
 
 func menuTexts(lang string) menuText {
