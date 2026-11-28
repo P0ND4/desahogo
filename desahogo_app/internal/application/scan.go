@@ -35,11 +35,19 @@ type ScanService struct {
 	classifier *domain.Classifier
 	topN       int
 	now        func() time.Time
+	spaceMap   *SpaceMapService
 }
 
 // NewScanService wires the scan use case.
 func NewScanService(w Walker, c *domain.Classifier, topN int, now func() time.Time) *ScanService {
 	return &ScanService{walker: w, classifier: c, topN: topN, now: now}
+}
+
+// WithSpaceMap makes every successful scan also build the folder size index of
+// m, replacing the previous one. It returns s for chaining.
+func (s *ScanService) WithSpaceMap(m *SpaceMapService) *ScanService {
+	s.spaceMap = m
+	return s
 }
 
 // Scan walks the roots, classifying every regular file. onProgress may be nil.
@@ -50,9 +58,17 @@ func (s *ScanService) Scan(ctx context.Context, roots []string, onProgress func(
 	start := s.now()
 	b := domain.NewBreakdown(s.topN)
 	var p ScanProgress
+	var index *dirIndexBuilder
+	if s.spaceMap != nil {
+		index = newDirIndexBuilder()
+	}
 
 	emit := func(r FileRecord) {
-		b.Add(s.classifier.Classify(r.Path), r.Path, r.Size)
+		cls := s.classifier.Classify(r.Path)
+		b.Add(cls, r.Path, r.Size)
+		if index != nil {
+			index.add(r.Path, r.Size, cls.Category)
+		}
 		p.Files++
 		p.Bytes += r.Size
 		if p.Files%progressEvery == 0 {
@@ -65,6 +81,10 @@ func (s *ScanService) Scan(ctx context.Context, roots []string, onProgress func(
 
 	if err := s.walker.Walk(ctx, roots, emit, onError); err != nil {
 		return ScanResult{}, err
+	}
+
+	if index != nil {
+		s.spaceMap.store(index.finish())
 	}
 
 	p.Done = true
