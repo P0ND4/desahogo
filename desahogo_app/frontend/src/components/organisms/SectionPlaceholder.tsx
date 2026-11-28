@@ -9,10 +9,12 @@ interface SectionPlaceholderProps {
   /** Optional hint shown under the description (e.g. "run a scan first"). */
   notice?: string
   action?: ReactNode
+  /** Shows the "Coming soon" badge. Defaults to true. */
+  comingSoon?: boolean
 }
 
 /** Placeholder for a section that is not built yet. */
-export function SectionPlaceholder({icon, title, description, notice, action}: SectionPlaceholderProps) {
+export function SectionPlaceholder({icon, title, description, notice, action, comingSoon = true}: SectionPlaceholderProps) {
   const {t} = useI18n()
   return (
     <div className="flex-1 flex flex-col items-center justify-center gap-6 px-8 pb-16 text-center">
@@ -23,9 +25,11 @@ export function SectionPlaceholder({icon, title, description, notice, action}: S
         </span>
       </div>
       <div className="max-w-md">
-        <span className="inline-block text-[10px] uppercase tracking-wider text-purple bg-purple/10 px-2 py-0.5 rounded-md">
-          {t('placeholder.comingSoon')}
-        </span>
+        {comingSoon && (
+          <span className="inline-block text-[10px] uppercase tracking-wider text-purple bg-purple/10 px-2 py-0.5 rounded-md">
+            {t('placeholder.comingSoon')}
+          </span>
+        )}
         <h1 className="mt-3 text-3xl font-semibold tracking-tight">{title}</h1>
         <p className="text-muted mt-3 text-sm leading-relaxed">{description}</p>
         {notice && (
