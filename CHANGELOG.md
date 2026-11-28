@@ -7,6 +7,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-28
+
+Six new tools: recommendations, Time Machine snapshots, space map, duplicates, uninstaller and menu bar alerts.
+
 ### Added
 
 - Sidebar navigation with six tools (⌘1–⌘6).
@@ -20,6 +24,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Menu bar and alerts**: free space in the menu bar, quick actions and a low-space notification.
 - **Settings**: alert threshold, menu bar options, keep running when the window is closed, language.
 - Spanish README (`README.es.md`) and a section in both READMEs explaining exactly what quick clean does.
+### Security
+
+- The Trash guard compares protected folders case- and Unicode-insensitively, as APFS does, so
+  `~/library` can no longer slip past the check for `~/Library`.
+- macOS system tools run from fixed absolute paths, and only the exact snapshot-deletion script can
+  ask for administrator rights.
 
 ## [0.2.1] - 2026-11-28
 
@@ -81,7 +91,8 @@ First public release.
 - Universal DMG (Apple Silicon and Intel), ad-hoc signed, and Homebrew cask:
   `brew install --cask p0nd4/tap/desahogo`.
 
-[Unreleased]: https://github.com/P0ND4/desahogo/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/P0ND4/desahogo/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/P0ND4/desahogo/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/P0ND4/desahogo/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/P0ND4/desahogo/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/P0ND4/desahogo/releases/tag/v0.1.0
