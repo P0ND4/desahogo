@@ -10,10 +10,18 @@ import (
 	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
 )
 
-type memStore struct{ saved domain.Settings }
+type memStore struct {
+	saved  domain.Settings
+	loaded *domain.Settings
+}
 
-func (m *memStore) Load() (domain.Settings, error) { return domain.DefaultSettings(), nil }
-func (m *memStore) Save(s domain.Settings) error   { m.saved = s; return nil }
+func (m *memStore) Load() (domain.Settings, error) {
+	if m.loaded != nil {
+		return *m.loaded, nil
+	}
+	return domain.DefaultSettings(), nil
+}
+func (m *memStore) Save(s domain.Settings) error { m.saved = s; return nil }
 
 type stubDisk struct{ free int64 }
 
