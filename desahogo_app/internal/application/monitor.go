@@ -59,6 +59,13 @@ type FreeSampler interface {
 	ObserveFree(total, free int64)
 }
 
+// AutoCleanScheduler runs the automatic cleanup when it is due. Tick may take
+// long; the monitor never waits for it.
+type AutoCleanScheduler interface {
+	Tick(ctx context.Context)
+	SettingsChanged(old, next domain.AutoCleanSettings)
+}
+
 // MonitorDeps groups the collaborators of MonitorService.
 type MonitorDeps struct {
 	Disk      DiskStats
@@ -72,6 +79,8 @@ type MonitorDeps struct {
 	CheckEvery   time.Duration
 	// Sampler receives every successful check reading. Optional.
 	Sampler FreeSampler
+	// AutoClean is ticked on every check and told about settings changes. Optional.
+	AutoClean AutoCleanScheduler
 }
 
 // MonitorService keeps the menu bar item current and alerts when free space
@@ -123,8 +132,12 @@ func (m *MonitorService) SaveSettings(ctx context.Context, s domain.Settings) (d
 		return m.Settings(), err
 	}
 	m.mu.Lock()
+	old := m.settings
 	m.settings = s
 	m.mu.Unlock()
+	if m.deps.AutoClean != nil {
+		m.deps.AutoClean.SettingsChanged(old.AutoClean, s.AutoClean)
+	}
 	m.Check(ctx)
 	return s, nil
 }
@@ -137,15 +150,25 @@ func (m *MonitorService) SetLanguage(lang string) {
 	m.present()
 }
 
+// Language is the current UI language.
+func (m *MonitorService) Language() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.lang
+}
+
 // Refresh reads free space and updates the menu bar item.
 func (m *MonitorService) Refresh() {
 	m.read()
 	m.present()
 }
 
-// Check reads free space, alerts on a new crossing below the threshold and
-// updates the menu bar item.
+// Check reads free space, alerts on a new crossing below the threshold,
+// updates the menu bar item and lets the automatic cleanup run when due.
 func (m *MonitorService) Check(ctx context.Context) {
+	if m.deps.AutoClean != nil {
+		go m.deps.AutoClean.Tick(ctx)
+	}
 	if total, free, ok := m.read(); ok && m.deps.Sampler != nil {
 		m.deps.Sampler.ObserveFree(total, free)
 	}

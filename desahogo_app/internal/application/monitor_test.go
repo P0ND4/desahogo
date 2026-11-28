@@ -371,3 +371,61 @@ func TestCheckFeedsTheFreeSpaceSampler(t *testing.T) {
 		t.Fatalf("a failed read must not be sampled: calls = %v", s.calls)
 	}
 }
+
+type fakeScheduler struct {
+	ticks   chan struct{}
+	mu      sync.Mutex
+	changes [][2]domain.AutoCleanSettings
+}
+
+func (s *fakeScheduler) Tick(context.Context) { s.ticks <- struct{}{} }
+
+func (s *fakeScheduler) SettingsChanged(old, next domain.AutoCleanSettings) {
+	s.mu.Lock()
+	s.changes = append(s.changes, [2]domain.AutoCleanSettings{old, next})
+	s.mu.Unlock()
+}
+
+func TestCheckTicksTheAutomaticCleanupWithoutBlocking(t *testing.T) {
+	f := newMonitorFixture(t, domain.DefaultSettings(), 50*gB)
+	sched := &fakeScheduler{ticks: make(chan struct{})}
+	f.monitor.deps.AutoClean = sched
+	f.monitor.Check(context.Background()) // returns although nobody reads the tick yet
+	select {
+	case <-sched.ticks:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the automatic cleanup was not ticked")
+	}
+}
+
+func TestSaveSettingsTellsTheAutomaticCleanupWhatChanged(t *testing.T) {
+	f := newMonitorFixture(t, domain.DefaultSettings(), 50*gB)
+	sched := &fakeScheduler{ticks: make(chan struct{}, 4)}
+	f.monitor.deps.AutoClean = sched
+	next := domain.DefaultSettings()
+	next.AutoClean.Enabled = true
+	next.AutoClean.Sources = []string{"docker_prune", "user_logs"}
+	saved, err := f.monitor.SaveSettings(context.Background(), next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(saved.AutoClean.Sources) != 1 || saved.AutoClean.Sources[0] != "user_logs" {
+		t.Fatalf("saved sources = %v", saved.AutoClean.Sources)
+	}
+	sched.mu.Lock()
+	defer sched.mu.Unlock()
+	if len(sched.changes) != 1 || sched.changes[0][0].Enabled || !sched.changes[0][1].Enabled {
+		t.Fatalf("changes = %+v", sched.changes)
+	}
+}
+
+func TestLanguageReportsTheCurrentLanguage(t *testing.T) {
+	f := newMonitorFixture(t, domain.DefaultSettings(), 50*gB)
+	if f.monitor.Language() != "en" {
+		t.Fatal("default language")
+	}
+	f.monitor.SetLanguage("es")
+	if f.monitor.Language() != "es" {
+		t.Fatal("language not updated")
+	}
+}
