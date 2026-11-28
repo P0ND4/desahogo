@@ -30,6 +30,10 @@ export function GetAppLeftovers(arg1) {
   return window['go']['desktop']['App']['GetAppLeftovers'](arg1);
 }
 
+export function GetAutoCleanStatus() {
+  return window['go']['desktop']['App']['GetAutoCleanStatus']();
+}
+
 export function GetHistory() {
   return window['go']['desktop']['App']['GetHistory']();
 }
@@ -68,6 +72,10 @@ export function PreviewQuickClean() {
 
 export function RevealInFinder(arg1) {
   return window['go']['desktop']['App']['RevealInFinder'](arg1);
+}
+
+export function RunAutoCleanNow() {
+  return window['go']['desktop']['App']['RunAutoCleanNow']();
 }
 
 export function RunQuickClean(arg1) {
