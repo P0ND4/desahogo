@@ -39,6 +39,13 @@ func oldProject(e *env, dir string, markers ...string) {
 	e.fs.file(dir+"/src/main", 1, daysAgo(200), daysAgo(200))
 }
 
+// oldDirs dates folders that were only implied by their children.
+func oldDirs(e *env, dirs ...string) {
+	for _, d := range dirs {
+		e.fs.dir(d, daysAgo(200))
+	}
+}
+
 func artifact(e *env, p string, size int64) {
 	e.fs.dir(p, daysAgo(150))
 	e.fs.file(p+"/blob", size, daysAgo(150), daysAgo(150))
@@ -184,5 +191,117 @@ func TestForgottenProjectsRecheckBeforeTrashing(t *testing.T) {
 	}
 	if len(res.Failures) != 2 {
 		t.Fatalf("failures = %+v", res.Failures)
+	}
+}
+
+func TestForgottenProjectsLookInsideSolutionsAndMultiModuleBuilds(t *testing.T) {
+	e := newEnv()
+	p := testHome + "/Projects"
+	// .NET solution: the projects live in subfolders.
+	oldProject(e, p+"/Shop", "Shop.sln")
+	oldProject(e, p+"/Shop/App", "App.csproj")
+	artifact(e, p+"/Shop/App/bin", 20)
+	artifact(e, p+"/Shop/App/obj", 30)
+	oldProject(e, p+"/Shop/tests/App.Tests", "App.Tests.csproj")
+	artifact(e, p+"/Shop/tests/App.Tests/bin", 7)
+	artifact(e, p+"/Shop/docs/build", 99) // not a project: never offered
+	// Gradle multi-module build.
+	oldProject(e, p+"/droid", "settings.gradle.kts", "build.gradle.kts")
+	artifact(e, p+"/droid/.gradle", 5)
+	artifact(e, p+"/droid/build", 4)
+	oldProject(e, p+"/droid/app", "build.gradle")
+	artifact(e, p+"/droid/app/build", 40)
+	// Maven parent with modules.
+	oldProject(e, p+"/svc", "")
+	e.fs.text(p+"/svc/pom.xml", "<project><modules><module>core</module></modules></project>")
+	oldProject(e, p+"/svc/core", "pom.xml")
+	artifact(e, p+"/svc/core/target", 60)
+	oldDirs(e, p+"/Shop/tests", p+"/Shop/docs")
+
+	r := e.analyze(t)[domain.RecForgottenProjects]
+	want := []string{p + "/Shop/App/bin", p + "/Shop/App/obj", p + "/Shop/tests/App.Tests/bin",
+		p + "/droid/.gradle", p + "/droid/app/build", p + "/droid/build", p + "/svc/core/target"}
+	if got := itemPaths(r); !reflect.DeepEqual(got, want) {
+		t.Fatalf("items = %v\nwant %v", got, want)
+	}
+	it, _ := itemByPath(r, p+"/Shop/App/bin")
+	if it.Name != "App/bin" || it.Group != p+"/Shop/App" {
+		t.Fatalf("item = %+v", it)
+	}
+}
+
+func TestForgottenProjectsLookInsideWorkspaces(t *testing.T) {
+	e := newEnv()
+	p := testHome + "/code"
+	// Cargo workspace: one target folder at the workspace root.
+	oldProject(e, p+"/engine", "")
+	e.fs.text(p+"/engine/Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n")
+	artifact(e, p+"/engine/target", 300)
+	oldProject(e, p+"/engine/crates/core", "Cargo.toml")
+	oldProject(e, p+"/engine/crates/cli", "Cargo.toml")
+	// npm workspaces: node_modules at the root and in packages.
+	oldProject(e, p+"/mono", "")
+	e.fs.text(p+"/mono/package.json", `{"private": true, "workspaces": ["packages/*"]}`)
+	artifact(e, p+"/mono/node_modules", 100)
+	oldProject(e, p+"/mono/packages/ui", "package.json")
+	artifact(e, p+"/mono/packages/ui/node_modules", 10)
+	oldProject(e, p+"/mono/packages/api", "package.json")
+	artifact(e, p+"/mono/packages/api/node_modules", 11)
+	// A folder that is not a project is not offered, even with a project's folder names.
+	artifact(e, p+"/mono/scripts/node_modules", 50)
+	artifact(e, p+"/mono/node_modules/dep/node_modules", 1) // inside an artifact: never walked
+	// A plain project (not a container) is still not searched further.
+	oldProject(e, p+"/site", "package.json")
+	oldProject(e, p+"/site/vendor/lib", "package.json")
+	artifact(e, p+"/site/vendor/lib/node_modules", 9)
+	oldDirs(e, p+"/engine/crates", p+"/mono/packages", p+"/mono/scripts", p+"/site/vendor")
+
+	r := e.analyze(t)[domain.RecForgottenProjects]
+	want := []string{p + "/engine/target", p + "/mono/node_modules", p + "/mono/packages/api/node_modules",
+		p + "/mono/packages/ui/node_modules"}
+	if got := itemPaths(r); !reflect.DeepEqual(got, want) {
+		t.Fatalf("items = %v\nwant %v", got, want)
+	}
+	for _, it := range r.Items {
+		if !domain.IsSafeToTrash(testHome, it.Path) {
+			t.Fatalf("unsafe item %s", it.Path)
+		}
+	}
+}
+
+func TestForgottenChildProjectsNeedAnUntouchedContainer(t *testing.T) {
+	e := newEnv()
+	p := testHome + "/Projects"
+	oldProject(e, p+"/Shop", "Shop.sln")
+	e.fs.file(p+"/Shop/Shop.sln", 1, daysAgo(10), daysAgo(10)) // the solution was edited recently
+	oldProject(e, p+"/Shop/App", "App.csproj")
+	artifact(e, p+"/Shop/App/bin", 20)
+	oldProject(e, p+"/droid", "settings.gradle")
+	oldProject(e, p+"/droid/app", "build.gradle")
+	artifact(e, p+"/droid/app/build", 40)
+	oldProject(e, p+"/droid/lib", "build.gradle")
+	artifact(e, p+"/droid/lib/build", 41)
+	e.fs.file(p+"/droid/lib/src/Main.kt", 1, daysAgo(5), daysAgo(5)) // one module is in use
+	// A recent build of a module does not count as using the container.
+	oldProject(e, p+"/api", "Api.sln")
+	oldProject(e, p+"/api/Web", "Web.csproj")
+	e.fs.dir(p+"/api/Web/obj", testNow)
+	e.fs.file(p+"/api/Web/obj/blob", 3, testNow, testNow)
+
+	r := e.analyze(t)[domain.RecForgottenProjects]
+	want := []string{p + "/api/Web/obj", p + "/droid/app/build"}
+	if got := itemPaths(r); !reflect.DeepEqual(got, want) {
+		t.Fatalf("items = %v\nwant %v", got, want)
+	}
+
+	// Coming back to the container before applying keeps its projects.
+	e.fs.file(p+"/droid/README.md", 1, testNow, testNow)
+	res, err := e.svc.Apply(context.Background(), string(domain.RecForgottenProjects), want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(e.bin.trashed, []string{p + "/api/Web/obj"}) || len(res.Failures) != 1 ||
+		res.Failures[0].Path != p+"/droid/app/build" || res.Failures[0].Reason != ReasonNoLongerMatches {
+		t.Fatalf("trashed = %v, res = %+v", e.bin.trashed, res)
 	}
 }

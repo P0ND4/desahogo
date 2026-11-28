@@ -262,6 +262,62 @@ func TestFrameworkArtifactsNeedTheFrameworkDependency(t *testing.T) {
 	}
 }
 
+func TestProjectContainersHoldOtherProjects(t *testing.T) {
+	cases := []struct {
+		name      string
+		entries   []ProjectEntry
+		manifests map[string]string
+		want      bool
+	}{
+		{"dotnet solution", entries("Shop.sln", "App/"), nil, true},
+		{"gradle settings", entries("settings.gradle", "build.gradle", "app/"), nil, true},
+		{"gradle kts settings", entries("settings.gradle.kts"), nil, true},
+		{"pnpm workspace", entries("package.json", "pnpm-workspace.yaml"), map[string]string{"package.json": `{}`}, true},
+		{"npm workspaces", entries("package.json"), map[string]string{"package.json": `{"workspaces": ["packages/*"]}`}, true},
+		{"yarn workspaces object", entries("package.json"),
+			map[string]string{"package.json": `{"workspaces": {"packages": ["apps/*"]}}`}, true},
+		{"plain package", entries("package.json"), map[string]string{"package.json": `{"name": "web"}`}, false},
+		{"empty workspaces", entries("package.json"), map[string]string{"package.json": `{"workspaces": []}`}, false},
+		{"cargo workspace", entries("Cargo.toml"), map[string]string{"Cargo.toml": "[workspace]\nmembers = [\"crates/*\"]\n"}, true},
+		{"cargo workspace table", entries("Cargo.toml"),
+			map[string]string{"Cargo.toml": "[package]\nname = \"a\"\n\n[workspace.dependencies]\nserde = \"1\"\n"}, true},
+		{"cargo crate", entries("Cargo.toml"),
+			map[string]string{"Cargo.toml": "[package]\nname = \"a\" # [workspace]\n# [workspace]\n"}, false},
+		{"maven parent", entries("pom.xml"),
+			map[string]string{"pom.xml": "<project><modules><module>core</module></modules></project>"}, true},
+		{"maven module", entries("pom.xml"),
+			map[string]string{"pom.xml": "<project><!-- <modules> --><artifactId>core</artifactId></project>"}, false},
+		{"dotnet project", entries("App.csproj"), nil, false},
+		{"gradle module", entries("build.gradle"), nil, false},
+		{"unreadable manifest", entries("package.json", "Cargo.toml", "pom.xml"), nil, false},
+		{"marker folder", entries("Shop.sln/", "settings.gradle/"), nil, false},
+	}
+	for _, c := range cases {
+		read := func(name string) []byte {
+			if v, ok := c.manifests[name]; ok {
+				return []byte(v)
+			}
+			return nil
+		}
+		if got := IsProjectContainer(c.entries, read); got != c.want {
+			t.Errorf("%s: IsProjectContainer = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestArtifactNames(t *testing.T) {
+	for _, n := range []string{"node_modules", ".next", ".nuxt", ".venv", "venv", "target", "bin", "obj", "build", ".gradle", "Pods"} {
+		if !IsArtifactName(n) {
+			t.Errorf("%s is an artifact name", n)
+		}
+	}
+	for _, n := range []string{"src", "dist", "packages", "App", "docs"} {
+		if IsArtifactName(n) {
+			t.Errorf("%s is not an artifact name", n)
+		}
+	}
+}
+
 func TestVirtualenvNeedsItsMarker(t *testing.T) {
 	if !ArtifactNeedsVenvMarker(".venv") || !ArtifactNeedsVenvMarker("venv") || ArtifactNeedsVenvMarker("node_modules") {
 		t.Fatal("only virtualenvs need pyvenv.cfg")

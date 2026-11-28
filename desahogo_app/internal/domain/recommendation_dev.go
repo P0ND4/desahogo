@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -269,6 +270,83 @@ func ProjectArtifactCandidates(entries []ProjectEntry) []string {
 		}
 	}
 	return out
+}
+
+// containerMarkers are files that make a project folder hold other projects.
+var containerMarkers = []string{"settings.gradle", "settings.gradle.kts", "pnpm-workspace.yaml"}
+
+var xmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
+
+// IsProjectContainer reports whether a project folder holds other projects
+// in its subfolders: a .NET solution, a Gradle multi-project build, a Maven
+// parent with modules, npm, yarn or pnpm workspaces, or a Cargo workspace.
+// manifest returns the content of a top-level file, or nil when unreadable.
+func IsProjectContainer(entries []ProjectEntry, manifest func(name string) []byte) bool {
+	for _, e := range entries {
+		if e.IsDir {
+			continue
+		}
+		switch {
+		case strings.HasSuffix(e.Name, ".sln") && len(e.Name) > len(".sln"):
+			return true
+		case slices.Contains(containerMarkers, e.Name):
+			return true
+		case e.Name == "package.json" && packageHasWorkspaces(manifest(e.Name)):
+			return true
+		case e.Name == "Cargo.toml" && cargoIsWorkspace(manifest(e.Name)):
+			return true
+		case e.Name == "pom.xml" && strings.Contains(xmlComment.ReplaceAllString(string(manifest(e.Name)), ""), "<modules>"):
+			return true
+		}
+	}
+	return false
+}
+
+func packageHasWorkspaces(b []byte) bool {
+	var doc struct {
+		Workspaces json.RawMessage `json:"workspaces"`
+	}
+	if b == nil || json.Unmarshal(b, &doc) != nil {
+		return false
+	}
+	var list []string
+	if json.Unmarshal(doc.Workspaces, &list) == nil {
+		return len(list) > 0
+	}
+	var obj struct {
+		Packages []string `json:"packages"`
+	}
+	return json.Unmarshal(doc.Workspaces, &obj) == nil && len(obj.Packages) > 0
+}
+
+func cargoIsWorkspace(b []byte) bool {
+	for _, line := range strings.Split(string(b), "\n") {
+		if i := strings.IndexByte(line, '#'); i >= 0 {
+			line = line[:i]
+		}
+		line = strings.TrimSpace(line)
+		if line == "[workspace]" || strings.HasPrefix(line, "[workspace.") {
+			return true
+		}
+	}
+	return false
+}
+
+// IsArtifactName reports whether name is a folder some project type
+// regenerates. Inside a project container such folders are never walked
+// into, and they do not date the container.
+func IsArtifactName(name string) bool {
+	for _, pt := range projectTypes {
+		if slices.Contains(pt.artifacts, name) {
+			return true
+		}
+	}
+	for _, f := range frameworkArtifacts {
+		if f.dir == name {
+			return true
+		}
+	}
+	return false
 }
 
 // frameworkArtifacts are the build folders of Node frameworks, by package.
