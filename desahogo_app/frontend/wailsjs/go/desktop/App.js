@@ -10,6 +10,10 @@ export function CancelDuplicateScan() {
   return window['go']['desktop']['App']['CancelDuplicateScan']();
 }
 
+export function CancelMove() {
+  return window['go']['desktop']['App']['CancelMove']();
+}
+
 export function CancelScan() {
   return window['go']['desktop']['App']['CancelScan']();
 }
@@ -54,6 +58,10 @@ export function ListApps() {
   return window['go']['desktop']['App']['ListApps']();
 }
 
+export function ListExternalVolumes() {
+  return window['go']['desktop']['App']['ListExternalVolumes']();
+}
+
 export function MeasureApps() {
   return window['go']['desktop']['App']['MeasureApps']();
 }
@@ -92,6 +100,10 @@ export function SetLanguage(arg1) {
 
 export function StartDuplicateScan() {
   return window['go']['desktop']['App']['StartDuplicateScan']();
+}
+
+export function StartMoveToVolume(arg1, arg2) {
+  return window['go']['desktop']['App']['StartMoveToVolume'](arg1, arg2);
 }
 
 export function StartScan() {
