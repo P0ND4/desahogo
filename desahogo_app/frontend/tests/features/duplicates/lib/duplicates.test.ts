@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest'
-import type {DuplicateGroup, DuplicatesReport} from '../../../shared/lib/types'
+import type {DuplicateGroup, DuplicatesReport} from '../../../../src/shared/lib/types'
 import {
   canTrash, defaultSelection, duplicateFraction, fileKind, hasClones, keepNewest, keepOldest, selectionTotals, splitPath,
   toggleCopy,
-} from './duplicates'
+} from '../../../../src/features/duplicates/lib/duplicates'
 
 const file = (path: string, modifiedMs: number, keep = false, bytes = 100) =>
   ({path, bytes, modifiedMs, keep, cloned: false})

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {DEFAULT_SECTION, SECTIONS, parseSection, sectionForShortcut} from './navigation'
+import {DEFAULT_SECTION, SECTIONS, parseSection, sectionForShortcut} from '../../../src/shared/lib/navigation'
 
 const key = (k: string, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey', boolean>> = {}) =>
   ({key: k, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods})

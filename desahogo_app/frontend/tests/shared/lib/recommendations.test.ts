@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest'
-import type {Recommendation} from './types'
+import type {Recommendation} from '../../../src/shared/lib/types'
 import {
   TIME_MACHINE_ID, canApply, groupItems, groupRecommendations, initialSelection, isSelectable, parseSnapshotDate,
   selectedBytes, selectedCommands, toggleAll, togglePath,
-} from './recommendations'
+} from '../../../src/shared/lib/recommendations'
 
 const rec = (over: Partial<Recommendation>): Recommendation => ({
   id: 'x', kind: 'command', bytes: 0, items: [], commands: [], permanent: false, needsAdmin: false,

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {filesPerSecond, scanFraction} from './progress'
+import {filesPerSecond, scanFraction} from '../../../../src/features/overview/lib/progress'
 
 describe('scanFraction', () => {
   it('compares scanned bytes with the used disk space', () => {

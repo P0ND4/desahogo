@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest'
 import {
   formatRunDate, parseTimeInput, scheduleSummary, sourceIds, timeInputValue, toggleSource, weekdayName, withAutoClean,
-} from './autoclean'
-import {DEFAULT_AUTO_CLEAN} from '../../../shared/lib/settings'
-import type {AutoCleanSource} from '../../../shared/lib/types'
+} from '../../../../src/features/settings/lib/autoclean'
+import {DEFAULT_AUTO_CLEAN} from '../../../../src/shared/lib/settings'
+import type {AutoCleanSource} from '../../../../src/shared/lib/types'
 
 const t = (key: string, params: Record<string, string> = {}) =>
   `${key}(${Object.entries(params).map(([k, v]) => `${k}=${v}`).join(',')})`
