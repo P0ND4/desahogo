@@ -1,8 +1,9 @@
 // Fictitious data used when the UI runs in a plain browser (no Wails runtime).
 // It powers `npm run dev` previews and the README screenshots.
 import type {
-  CategoryUsage, CleanPreview, CleanResult, Item, Overview, Recommendation, RecommendationItem, RecommendationsReport,
-  ScanProgress, ScanResult,
+  CategoryUsage, CleanPreview, CleanResult, DuplicateFile, DuplicateGroup, DuplicateProgress, DuplicatesReport,
+  DuplicatesTrashResult, Item, Overview, Recommendation, RecommendationItem, RecommendationsReport, ScanProgress,
+  ScanResult,
 } from './types'
 
 const HOME = '/Users/you'
@@ -181,4 +182,72 @@ export function demoRecommendationBytes(id: string, paths: string[]): number {
   const r = demoRecommendationList.find(x => x.id === id)
   if (!r) return 0
   return r.kind === 'trash' ? r.items.filter(i => paths.includes(i.path)).reduce((s, i) => s + i.bytes, 0) : r.bytes
+}
+
+const MB = 1e6
+const df = (path: string, mb: number, daysAgo: number, keep = false, cloned = false): DuplicateFile =>
+  ({path, bytes: mb * MB, modifiedMs: DEMO_NOW - daysAgo * DAY, keep, cloned})
+
+const dg = (id: string, files: DuplicateFile[]): DuplicateGroup => ({
+  id, bytes: files[0].bytes, wastedBytes: files[0].bytes * (files.length - 1), files, cloned: files.some(f => f.cloned),
+})
+
+const demoDuplicateGroups: DuplicateGroup[] = [
+  dg('g-wedding', [
+    df(`${HOME}/Movies/wedding-4k.mov`, 7400, 410, true),
+    df(`${HOME}/Downloads/wedding-4k (1).mov`, 7400, 380),
+  ]),
+  dg('g-ubuntu', [
+    df(`${HOME}/Downloads/ubuntu-24.04.iso`, 5800, 210, true),
+    df(`${HOME}/Documents/ISOs/ubuntu-24.04.iso`, 5800, 200),
+  ]),
+  dg('g-footage', [
+    df(`${HOME}/Movies/Footage/drone-beach.mp4`, 1240, 300, true),
+    df(`${HOME}/Desktop/drone-beach.mp4`, 1240, 120),
+    df(`${HOME}/Downloads/drone-beach copy.mp4`, 1240, 95),
+  ]),
+  dg('g-xcode', [
+    df(`${HOME}/Downloads/Xcode_16.xip`, 980, 160, true),
+    df(`${HOME}/Desktop/old stuff/Xcode_16.xip`, 980, 150),
+  ]),
+  dg('g-sample', [
+    df(`${HOME}/code/storefront/assets/hero-video.webm`, 214, 90, true),
+    df(`${HOME}/code/storefront-backup/assets/hero-video.webm`, 214, 60, false, true),
+    df(`${HOME}/code/storefront-v2/assets/hero-video.webm`, 214, 30, false, true),
+  ]),
+  dg('g-photos', [
+    df(`${HOME}/Pictures/Iceland/IMG_4821.HEIC`, 4.8, 700, true),
+    df(`${HOME}/Downloads/IMG_4821.HEIC`, 4.8, 40),
+  ]),
+  dg('g-pdf', [
+    df(`${HOME}/Documents/Contracts/lease-2026.pdf`, 2.3, 330, true),
+    df(`${HOME}/Downloads/lease-2026.pdf`, 2.3, 330),
+    df(`${HOME}/Desktop/lease-2026 (signed).pdf`, 2.3, 320),
+  ]),
+]
+
+const duplicatesReport = (groups: DuplicateGroup[]): DuplicatesReport => ({
+  groups, totalWastedBytes: groups.reduce((s, g) => s + g.wastedBytes, 0), filesExamined: 18_412, errors: 0,
+  durationMs: 41_300, scannedAtMs: DEMO_NOW, cloneAware: true,
+})
+
+export const demoDuplicates: DuplicatesReport = duplicatesReport(demoDuplicateGroups)
+
+export const demoNoDuplicates: DuplicatesReport = duplicatesReport([])
+
+export const demoDuplicateProgress: DuplicateProgress = {
+  phase: 'hashing', filesExamined: 18_412, candidates: 46, compared: 19, bytesHashed: 23.6 * GB, bytesToHash: 41.2 * GB,
+  currentPath: `${HOME}/Movies/Footage/drone-beach.mp4`,
+}
+
+/** Demo Trash: removes the moved copies and drops groups left with a single copy. */
+export function demoTrashDuplicates(report: DuplicatesReport, paths: string[]): DuplicatesTrashResult {
+  const moved = new Set(paths)
+  let movedBytes = 0
+  const groups = report.groups.flatMap(g => {
+    const files = g.files.filter(f => !moved.has(f.path))
+    movedBytes += (g.files.length - files.length) * g.bytes
+    return files.length < 2 ? [] : [{...g, files, wastedBytes: g.bytes * (files.length - 1), cloned: files.some(f => f.cloned)}]
+  })
+  return {movedBytes, movedItems: paths.length, failures: [], report: duplicatesReport(groups)}
 }

@@ -130,3 +130,54 @@ export interface RecommendationResult {
   ran: string[]
   usedAdmin: boolean
 }
+
+export type DuplicatePhase = 'listing' | 'comparing' | 'hashing' | 'done'
+
+export interface DuplicateProgress {
+  phase: DuplicatePhase | string
+  /** Files of at least 1 MB found so far. */
+  filesExamined: number
+  /** Files the current phase compares, and how many it already finished. */
+  candidates: number
+  compared: number
+  bytesHashed: number
+  bytesToHash: number
+  currentPath: string
+}
+
+export interface DuplicateFile {
+  path: string
+  bytes: number
+  modifiedMs: number
+  /** Suggested copy to keep (default selection only). */
+  keep: boolean
+  /** Shares blocks with an APFS clone: trashing it frees less than its size. */
+  cloned: boolean
+}
+
+export interface DuplicateGroup {
+  id: string
+  /** Size of each copy. */
+  bytes: number
+  wastedBytes: number
+  files: DuplicateFile[]
+  cloned: boolean
+}
+
+export interface DuplicatesReport {
+  groups: DuplicateGroup[]
+  totalWastedBytes: number
+  filesExamined: number
+  errors: number
+  durationMs: number
+  scannedAtMs: number
+  cloneAware: boolean
+}
+
+export interface DuplicatesTrashResult {
+  movedBytes: number
+  movedItems: number
+  failures: CleanFailure[]
+  /** The scan result without the moved copies. */
+  report: DuplicatesReport
+}
