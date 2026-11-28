@@ -323,6 +323,11 @@ export namespace application {
 	    name: string;
 	    bytes: number;
 	    modifiedMs: number;
+	    group: string;
+	    lastUsedMs: number;
+	    command: string;
+	    deselected: boolean;
+	    note: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new RecommendationItem(source);
@@ -334,6 +339,11 @@ export namespace application {
 	        this.name = source["name"];
 	        this.bytes = source["bytes"];
 	        this.modifiedMs = source["modifiedMs"];
+	        this.group = source["group"];
+	        this.lastUsedMs = source["lastUsedMs"];
+	        this.command = source["command"];
+	        this.deselected = source["deselected"];
+	        this.note = source["note"];
 	    }
 	}
 	export class Recommendation {
@@ -342,6 +352,7 @@ export namespace application {
 	    bytes: number;
 	    items: RecommendationItem[];
 	    commands: string[];
+	    selectable: boolean;
 	    permanent: boolean;
 	    needsAdmin: boolean;
 	    available: boolean;
@@ -362,6 +373,7 @@ export namespace application {
 	        this.bytes = source["bytes"];
 	        this.items = this.convertValues(source["items"], RecommendationItem);
 	        this.commands = source["commands"];
+	        this.selectable = source["selectable"];
 	        this.permanent = source["permanent"];
 	        this.needsAdmin = source["needsAdmin"];
 	        this.available = source["available"];
