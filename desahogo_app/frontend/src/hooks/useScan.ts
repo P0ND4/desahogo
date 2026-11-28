@@ -11,6 +11,7 @@ export function useScan() {
   const [progress, setProgress] = useState<ScanProgress | null>(demoInitial.progress)
   const [result, setResult] = useState<ScanResult | null>(demoInitial.result)
   const [error, setError] = useState<string | null>(null)
+  const [startedAt, setStartedAt] = useState<number | null>(demoInitial.startedAt)
 
   useEffect(() => {
     const offs = [
@@ -32,6 +33,7 @@ export function useScan() {
     setProgress(null)
     try {
       await backend.startScan()
+      setStartedAt(Date.now())
       setStatus('scanning')
     } catch (e) {
       setError(errorMessage(e))
@@ -65,5 +67,5 @@ export function useScan() {
     })
   }, [])
 
-  return {status, progress, result, error, start, cancel, forgetItem}
+  return {status, progress, result, error, startedAt, start, cancel, forgetItem}
 }

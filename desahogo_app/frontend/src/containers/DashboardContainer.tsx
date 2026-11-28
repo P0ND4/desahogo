@@ -107,7 +107,11 @@ export function DashboardContainer() {
       }
     >
       {scan.status === 'idle' && <IdleHero overview={overview} error={describeError(scan.error)} onScan={scan.start}/>}
-      {scan.status === 'scanning' && <ScanningView progress={scan.progress} home={home} onCancel={scan.cancel}/>}
+      {scan.status === 'scanning' && (
+        <ScanningView progress={scan.progress} startedAt={scan.startedAt} home={home} onCancel={scan.cancel}
+                      diskUsed={overview ? overview.diskTotal - overview.diskFree : 0}
+                      categories={overview?.categories ?? []}/>
+      )}
       {scan.status === 'done' && scan.result && (
         <div className="flex-1 min-h-0 grid grid-rows-[auto_minmax(0,1fr)] gap-4 px-6 pb-6 pt-1">
           <div className="grid gap-4 grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px]">
