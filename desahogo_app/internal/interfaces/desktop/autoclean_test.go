@@ -109,6 +109,10 @@ func TestManualOperationsAreRefusedWhileTheAutomaticCleanupRuns(t *testing.T) {
 	if err := a.StartScan(); !errors.Is(err, application.ErrAutoCleanRunning) {
 		t.Errorf("StartScan = %v", err)
 	}
+	// Emptying the Trash would delete what the automatic cleanup is moving there.
+	if err := a.EmptyTrash(); !errors.Is(err, application.ErrAutoCleanRunning) {
+		t.Errorf("EmptyTrash = %v", err)
+	}
 	if st, _ := a.GetAutoCleanStatus(); !st.Running {
 		t.Error("status is not running")
 	}
