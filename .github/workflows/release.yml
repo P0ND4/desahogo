@@ -39,6 +39,10 @@ jobs:
       - name: Build universal DMG
         run: scripts/make-dmg.sh "$GITHUB_REF_NAME"
 
+      # Built after the DMG; if it fails the job stops before anything is published.
+      - name: Build universal CLI
+        run: scripts/make-cli.sh "$GITHUB_REF_NAME"
+
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -56,6 +60,15 @@ jobs:
               --title "Desahogo $GITHUB_REF_NAME" "${NOTES[@]}"
           fi
 
+      - name: Upload CLI to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          CLI="dist/desahogo-cli-${GITHUB_REF_NAME#v}-macos-universal.tar.gz"
+          gh release upload "$GITHUB_REF_NAME" "$CLI" "$CLI.sha256" --clobber
+
       - name: Update Homebrew tap
         if: env.HOMEBREW_TAP_DEPLOY_KEY != ''
-        run: scripts/update-cask.sh "$GITHUB_REF_NAME" "$(cut -d' ' -f1 dist/Desahogo.dmg.sha256)"
+        run: |
+          CLI_SHA="$(cut -d' ' -f1 "dist/desahogo-cli-${GITHUB_REF_NAME#v}-macos-universal.tar.gz.sha256")"
+          scripts/update-cask.sh "$GITHUB_REF_NAME" "$(cut -d' ' -f1 dist/Desahogo.dmg.sha256)" "$CLI_SHA"

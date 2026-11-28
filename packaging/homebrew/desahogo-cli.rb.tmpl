@@ -1,0 +1,18 @@
+class DesahogoCli < Formula
+  desc "See what is eating your disk and free up space safely, from the terminal"
+  homepage "https://github.com/__OWNER__/desahogo"
+  url "https://github.com/__OWNER__/desahogo/releases/download/v__VERSION__/desahogo-cli-__VERSION__-macos-universal.tar.gz"
+  version "__VERSION__"
+  sha256 "__SHA256__"
+  license "MIT"
+
+  depends_on :macos
+
+  def install
+    bin.install "desahogo"
+  end
+
+  test do
+    assert_match version.to_s, shell_output("#{bin}/desahogo version")
+  end
+end
