@@ -27,7 +27,9 @@ projects and more, and lists what each recommendation would free. Read-only.
 by default to the Trash, and only with --yes (without it, it lists them).
 Recommendations that run a command or delete permanently are never run from
 the command line: their exact command is printed so you can run it from the
-app, where it can be confirmed.
+app, where it can be confirmed. LM Studio models (lmstudio_models) all start
+unselected, so they are not applied from the command line either: choose the
+models to remove in the app.
 
 Options:
   --json    Print the analysis or the result as JSON
@@ -70,6 +72,10 @@ func runRecommend(ctx context.Context, c *cli, args []string) int {
 	}
 	if !known {
 		return c.usageError("recommend", fmt.Sprintf("unknown recommendation %q", pos[1]))
+	}
+	if domain.NeedsItemChoice(id) {
+		fmt.Fprintf(c.Stderr, "desahogo recommend: %s is not run from the command line: choose the models to remove in the app\n", id)
+		return ExitError
 	}
 	return c.applyRecommendation(ctx, id, *yes, *asJSON)
 }

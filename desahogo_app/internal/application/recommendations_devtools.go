@@ -230,6 +230,8 @@ func (s *RecommendationsService) detectLMStudio(ctx context.Context) (Recommenda
 				}
 				if it, ok := s.childItem(ctx, filepath.Join(dir, pub.Name, model.Name)); ok {
 					it.Name = pub.Name + "/" + model.Name
+					// Like Ollama models, the user chooses which ones to remove.
+					it.Deselected = true
 					rec.add(it)
 				}
 			}

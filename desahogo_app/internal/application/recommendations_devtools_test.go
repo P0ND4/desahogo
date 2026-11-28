@@ -212,6 +212,12 @@ func TestLMStudioModels(t *testing.T) {
 	if r.Bytes != 1000 || len(r.Items) != 2 || r.Items[0].Name != "lmstudio-community/Qwen-7B-GGUF" {
 		t.Fatalf("rec = %+v", r)
 	}
+	// Like Ollama models, every model starts unselected: the user picks them.
+	for _, it := range r.Items {
+		if !it.Deselected {
+			t.Fatalf("model %s starts selected", it.Name)
+		}
+	}
 }
 
 func TestPackageCaches(t *testing.T) {

@@ -186,7 +186,7 @@ const ollamaItem = (name: string, gb: number): RecommendationItem =>
   ({path: name, name, bytes: gb * GB, modifiedMs: 0, command: `ollama rm ${name}`, deselected: true})
 const ollama = [ollamaItem('llama3.1:70b', 39.6), ollamaItem('qwen2.5-coder:7b', 4.7), ollamaItem('nomic-embed-text:latest', 0.27)]
 const lmstudio = [
-  ri(`${HOME}/.lmstudio/models/lmstudio-community/Meta-Llama-3.1-8B-Instruct-GGUF`, 4.9, 130, 'lmstudio-community/Meta-Llama-3.1-8B-Instruct-GGUF'),
+  {...ri(`${HOME}/.lmstudio/models/lmstudio-community/Meta-Llama-3.1-8B-Instruct-GGUF`, 4.9, 130, 'lmstudio-community/Meta-Llama-3.1-8B-Instruct-GGUF'), deselected: true},
 ]
 const packageCaches = [
   {...ri(`${HOME}/.nuget/packages`, 2.9, 5, 'NuGet packages'), group: 'NuGet', note: 'redownload'},
