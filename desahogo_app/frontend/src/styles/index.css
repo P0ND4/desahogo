@@ -125,3 +125,26 @@ body {
     transition: none;
   }
 }
+
+.slider {
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background:
+    linear-gradient(90deg, #4285f4, #9b72cb 55%, #d96570) 0 / var(--fill, 0%) 100% no-repeat,
+    rgb(255 255 255 / 0.12);
+  outline: none;
+}
+
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
+}
+
+.slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px rgb(155 114 203 / 0.45);
+}
