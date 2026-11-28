@@ -126,6 +126,47 @@ func TestCleanYesExits1WhenAnItemFails(t *testing.T) {
 	}
 }
 
+// busyLock is the lock held by the app while it cleans.
+type busyLock struct{ tried int }
+
+func (l *busyLock) TryLock() (func(), error) {
+	l.tried++
+	return nil, application.ErrOperationBusy
+}
+
+// freeLock records whether the lock was held.
+type freeLock struct{ held, released int }
+
+func (l *freeLock) TryLock() (func(), error) {
+	l.held++
+	return func() { l.released++ }, nil
+}
+
+func TestCleanYesIsRefusedWhileTheAppCleans(t *testing.T) {
+	home, bin, svc := cleanHome(t)
+	lock := &busyLock{}
+	code, _, errOut := run(t, Deps{Home: home, Clean: svc, Lock: lock}, "clean", "--yes")
+	if code != ExitError || len(bin.trashed) != 0 || lock.tried != 1 {
+		t.Fatalf("code=%d trashed=%v tried=%d", code, bin.trashed, lock.tried)
+	}
+	if !strings.Contains(errOut, "desahogo clean: Desahogo is busy with another cleanup") {
+		t.Fatalf("stderr = %q", errOut)
+	}
+	// A dry run moves nothing, so it needs no lock.
+	if code, _, _ := run(t, Deps{Home: home, Clean: svc, Lock: lock}, "clean"); code != ExitOK || lock.tried != 1 {
+		t.Fatalf("dry run: code=%d tried=%d", code, lock.tried)
+	}
+}
+
+func TestCleanYesHoldsTheLockWhileItMoves(t *testing.T) {
+	home, bin, svc := cleanHome(t)
+	lock := &freeLock{}
+	code, _, _ := run(t, Deps{Home: home, Clean: svc, Lock: lock}, "clean", "--yes")
+	if code != ExitOK || len(bin.trashed) == 0 || lock.held != 1 || lock.released != 1 {
+		t.Fatalf("code=%d trashed=%v lock=%+v", code, bin.trashed, lock)
+	}
+}
+
 func TestCleanDryRunAndYesTogetherIsUsageError(t *testing.T) {
 	home, bin, svc := cleanHome(t)
 	code, _, _ := run(t, Deps{Home: home, Clean: svc}, "clean", "--dry-run", "--yes")

@@ -501,6 +501,7 @@ export const en = {
     protected: 'This item is protected and cannot be moved to the Trash.',
     scanRunning: 'A scan is already running.',
     appRunning: 'Quit the app before removing it.',
+    otherCleanup: 'Desahogo is busy with another cleanup. Try again when it finishes.',
     notInMap: 'This folder is no longer in the map. Run a new scan to refresh it.',
     generic: 'Something went wrong',
   },

@@ -67,6 +67,9 @@ type Deps struct {
 	Recommendations Recommender
 	Duplicates      func(minSize int64) DuplicateFinder
 	Disk            DiskUsage
+	// Lock is held while items move to the Trash, so the CLI never cleans
+	// while the app does. Optional.
+	Lock application.ProcessLock
 }
 
 type command struct {
@@ -230,6 +233,14 @@ func (c *cli) pretty(path string) string {
 		return "~" + path[len(home):]
 	}
 	return path
+}
+
+// hold takes the process lock for a cleanup. release is never nil on success.
+func (c *cli) hold() (release func(), err error) {
+	if c.Lock == nil {
+		return func() {}, nil
+	}
+	return c.Lock.TryLock()
 }
 
 func runVersion(_ context.Context, c *cli, args []string) int {

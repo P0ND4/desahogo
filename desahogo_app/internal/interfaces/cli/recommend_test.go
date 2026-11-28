@@ -134,6 +134,20 @@ func TestRecommendApplyYesExits1WhenAnItemFails(t *testing.T) {
 	}
 }
 
+func TestRecommendApplyYesIsRefusedWhileTheAppCleans(t *testing.T) {
+	recs := sampleRecs()
+	code, _, errOut := run(t, Deps{Recommendations: recs, Lock: &busyLock{}}, "recommend", "apply", "old_downloads", "--yes")
+	if code != ExitError || len(recs.applied) != 0 ||
+		!strings.Contains(errOut, "desahogo recommend: Desahogo is busy with another cleanup") {
+		t.Fatalf("code=%d applied=%v stderr=%q", code, recs.applied, errOut)
+	}
+	lock := &freeLock{}
+	if code, _, _ := run(t, Deps{Recommendations: sampleRecs(), Lock: lock}, "recommend", "apply", "old_downloads", "--yes"); code != ExitOK ||
+		lock.held != 1 || lock.released != 1 {
+		t.Fatalf("code=%d lock=%+v", code, lock)
+	}
+}
+
 func TestRecommendApplyRefusesPermanentCommand(t *testing.T) {
 	for _, tc := range []struct{ id, command string }{
 		{"docker_prune", "docker system prune -f"},
