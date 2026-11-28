@@ -1,0 +1,159 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+)
+
+type applyCall struct {
+	id    string
+	paths []string
+}
+
+type fakeRecs struct {
+	report   application.RecommendationsReport
+	analyzed int
+	applied  []applyCall
+	result   application.RecommendationResult
+}
+
+func (f *fakeRecs) Analyze(context.Context) (application.RecommendationsReport, error) {
+	f.analyzed++
+	return f.report, nil
+}
+
+func (f *fakeRecs) ApplyTrash(_ context.Context, id string, paths []string) (application.RecommendationResult, error) {
+	f.applied = append(f.applied, applyCall{id, paths})
+	return f.result, nil
+}
+
+func sampleRecs() *fakeRecs {
+	return &fakeRecs{report: application.RecommendationsReport{
+		TotalBytes: 5_300_000_000,
+		Recommendations: []application.Recommendation{
+			{ID: domain.RecDocker, Kind: domain.KindCommand, Bytes: 4_000_000_000, Permanent: true,
+				Available: true, Actionable: true, Commands: []string{"docker system prune -f"}},
+			{ID: domain.RecOldDownloads, Kind: domain.KindTrash, Bytes: 1_300_000_000, Selectable: true,
+				Available: true, Actionable: true, Items: []application.RecommendationItem{
+					{Path: "/Users/test/Downloads/a.dmg", Bytes: 1_000_000_000},
+					{Path: "/Users/test/Downloads/b.zip", Bytes: 300_000_000},
+					{Path: "/Users/test/Downloads/c.iso", Bytes: 2_000_000_000, Deselected: true},
+				}},
+			{ID: domain.RecHomebrew, Kind: domain.KindCommand, Reason: application.ReasonNotInstalled},
+			{ID: domain.RecSimRuntimes, Kind: domain.KindCommand, Bytes: 6_000_000_000, Selectable: true, Permanent: true,
+				Available: true, Actionable: true, Items: []application.RecommendationItem{
+					{Path: "iOS 17.0", Command: "xcrun simctl runtime delete ABC-123"},
+				}},
+		},
+	}}
+}
+
+func TestRecommendListsRecommendations(t *testing.T) {
+	recs := sampleRecs()
+	code, out, _ := run(t, Deps{Recommendations: recs}, "recommend")
+	if code != ExitOK || len(recs.applied) != 0 {
+		t.Fatalf("code=%d applied=%v", code, recs.applied)
+	}
+	for _, want := range []string{
+		"5.3 GB", "docker_prune", "4 GB", "permanent command",
+		"old_downloads", "1.3 GB", "trash", "3 items",
+		"brew_cleanup", "not available (not_installed)",
+		"recommend apply <id>",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("output misses %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestRecommendJSON(t *testing.T) {
+	code, out, _ := run(t, Deps{Recommendations: sampleRecs()}, "recommend", "--json")
+	var rep application.RecommendationsReport
+	if err := json.Unmarshal([]byte(out), &rep); err != nil || code != ExitOK {
+		t.Fatalf("code=%d err=%v", code, err)
+	}
+	if len(rep.Recommendations) != 4 || rep.TotalBytes != 5_300_000_000 {
+		t.Fatalf("report = %+v", rep)
+	}
+}
+
+func TestRecommendApplyWithoutYesListsOnly(t *testing.T) {
+	recs := sampleRecs()
+	code, out, _ := run(t, Deps{Recommendations: recs}, "recommend", "apply", "old_downloads")
+	if code != ExitOK || len(recs.applied) != 0 {
+		t.Fatalf("code=%d applied=%v", code, recs.applied)
+	}
+	for _, want := range []string{"~/Downloads/a.dmg", "~/Downloads/b.zip", "1.3 GB", "1 more item", "--yes"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("output misses %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "c.iso") {
+		t.Fatalf("a deselected item is listed as selected:\n%s", out)
+	}
+}
+
+func TestRecommendApplyYesUsesGuardedTrashPath(t *testing.T) {
+	recs := sampleRecs()
+	recs.result = application.RecommendationResult{FreedBytes: 1_300_000_000, Items: 2}
+	code, out, errOut := run(t, Deps{Recommendations: recs}, "recommend", "apply", "old_downloads", "--yes")
+	if code != ExitOK {
+		t.Fatalf("code=%d stderr=%q", code, errOut)
+	}
+	if len(recs.applied) != 1 || recs.applied[0].id != "old_downloads" ||
+		strings.Join(recs.applied[0].paths, ",") != "/Users/test/Downloads/a.dmg,/Users/test/Downloads/b.zip" {
+		t.Fatalf("applied = %+v", recs.applied)
+	}
+	if !strings.Contains(out, "Moved 2 items (1.3 GB) to the Trash") {
+		t.Fatalf("out = %q", out)
+	}
+}
+
+func TestRecommendApplyRefusesPermanentCommand(t *testing.T) {
+	for _, tc := range []struct{ id, command string }{
+		{"docker_prune", "docker system prune -f"},
+		{"simulator_runtimes", "xcrun simctl runtime delete ABC-123"},
+	} {
+		recs := sampleRecs()
+		code, out, errOut := run(t, Deps{Recommendations: recs}, "recommend", "apply", tc.id, "--yes")
+		if code != ExitError {
+			t.Fatalf("%s: code = %d, want 1", tc.id, code)
+		}
+		if len(recs.applied) != 0 {
+			t.Fatalf("%s: applied %v", tc.id, recs.applied)
+		}
+		if !strings.Contains(out, "  "+tc.command+"\n") || !strings.Contains(errOut, "run it from the app where it can be confirmed") {
+			t.Fatalf("%s: stdout=%q stderr=%q", tc.id, out, errOut)
+		}
+	}
+}
+
+func TestRecommendApplyUnavailableExits1(t *testing.T) {
+	recs := sampleRecs()
+	recs.report.Recommendations = append(recs.report.Recommendations, application.Recommendation{
+		ID: domain.RecPackageCaches, Kind: domain.KindTrash, Reason: application.ReasonNothingToClean})
+	code, _, errOut := run(t, Deps{Recommendations: recs}, "recommend", "apply", "package_caches", "--yes")
+	if code != ExitError || len(recs.applied) != 0 || !strings.Contains(errOut, "nothing_to_clean") {
+		t.Fatalf("code=%d applied=%v stderr=%q", code, recs.applied, errOut)
+	}
+}
+
+func TestRecommendApplyUsageErrors(t *testing.T) {
+	for _, args := range [][]string{
+		{"recommend", "apply"},
+		{"recommend", "apply", "nope"},
+		{"recommend", "apply", "old_downloads", "extra"},
+		{"recommend", "unknown"},
+	} {
+		recs := sampleRecs()
+		code, _, _ := run(t, Deps{Recommendations: recs}, args...)
+		if code != ExitUsage || recs.analyzed != 0 || len(recs.applied) != 0 {
+			t.Fatalf("%v: code=%d analyzed=%d applied=%v", args, code, recs.analyzed, recs.applied)
+		}
+	}
+}
