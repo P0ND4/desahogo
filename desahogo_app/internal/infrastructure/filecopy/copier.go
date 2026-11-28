@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"os"
 	"path/filepath"
@@ -45,6 +46,8 @@ var _ application.TreeCopier = Copier{}
 // Plan measures the regular files of src without modifying anything.
 func (Copier) Plan(ctx context.Context, src string) (application.CopyPlan, error) {
 	var plan application.CopyPlan
+	root := filepath.Clean(src)
+	fp := newFingerprint()
 	var walk func(p string) error
 	walk = func(p string) error {
 		if err := ctx.Err(); err != nil {
@@ -54,13 +57,20 @@ func (Copier) Plan(ctx context.Context, src string) (application.CopyPlan, error
 		if err != nil {
 			return err
 		}
+		var target string
+		if info.Mode()&os.ModeSymlink != 0 {
+			if target, err = os.Readlink(p); err != nil {
+				return err
+			}
+		}
+		fp.add(root, p, info, target)
 		switch {
 		case info.Mode().IsRegular():
 			plan.Files++
 			plan.Bytes += info.Size()
 			plan.LargestFile = max(plan.LargestFile, info.Size())
 		case info.IsDir():
-			entries, err := os.ReadDir(p)
+			entries, err := sortedEntries(p)
 			if err != nil {
 				return err
 			}
@@ -72,7 +82,44 @@ func (Copier) Plan(ctx context.Context, src string) (application.CopyPlan, error
 		}
 		return nil
 	}
-	return plan, walk(filepath.Clean(src))
+	if err := walk(root); err != nil {
+		return plan, err
+	}
+	plan.Fingerprint = fp.sum()
+	return plan, nil
+}
+
+func sortedEntries(dir string) ([]os.DirEntry, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	sort.Slice(entries, func(a, b int) bool { return entries[a].Name() < entries[b].Name() })
+	return entries, nil
+}
+
+// fingerprint hashes a tree's entries in walk order: relative path, type,
+// and for files their size and modification time, for symlinks their target.
+type fingerprint struct{ h hash.Hash }
+
+func newFingerprint() *fingerprint { return &fingerprint{h: sha256.New()} }
+
+func (f *fingerprint) add(root, path string, info os.FileInfo, target string) {
+	rel, _ := filepath.Rel(root, path)
+	fmt.Fprintf(f.h, "%q %o", rel, info.Mode().Type())
+	switch {
+	case info.Mode().IsRegular():
+		fmt.Fprintf(f.h, " %d %d", info.Size(), info.ModTime().UnixNano())
+	case info.Mode()&os.ModeSymlink != 0:
+		fmt.Fprintf(f.h, " %q", target)
+	}
+	f.h.Write([]byte{'\n'})
+}
+
+func (f *fingerprint) sum() application.Digest {
+	var d application.Digest
+	f.h.Sum(d[:0])
+	return d
 }
 
 // dirMeta is restored on a copied folder once its contents are in place.
@@ -97,6 +144,8 @@ type job struct {
 	progress   func(application.CopyProgress)
 	created    []string
 	dirs       []dirMeta
+	root       string
+	fp         *fingerprint
 	rep        application.CopyReport
 	p          application.CopyProgress
 }
@@ -119,11 +168,13 @@ func (c Copier) Copy(ctx context.Context, src, dst string, progress func(applica
 	if j.progress == nil {
 		j.progress = func(application.CopyProgress) {}
 	}
+	j.root, j.fp = filepath.Clean(src), newFingerprint()
 	if err := j.copy(filepath.Clean(src), filepath.Clean(dst)); err != nil {
 		j.cleanup()
 		return application.CopyReport{}, err
 	}
 	j.restoreDirs()
+	j.rep.Fingerprint = j.fp.sum()
 	return j.rep, nil
 }
 
@@ -145,16 +196,22 @@ func (j *job) copy(src, dst string) error {
 		if err != nil {
 			return err
 		}
+		j.fp.add(j.root, src, info, target)
 		if err := os.Symlink(target, dst); err != nil {
 			return err
 		}
 		j.created = append(j.created, dst)
 		return nil
 	case mode.IsDir():
+		j.fp.add(j.root, src, info, "")
 		return j.copyDir(src, dst, info)
 	case mode.IsRegular():
+		// The file is checked against info after its copy: the fingerprint
+		// holds what was copied and verified.
+		j.fp.add(j.root, src, info, "")
 		return j.copyFile(src, dst, info)
 	default:
+		j.fp.add(j.root, src, info, "")
 		j.warn(src, "skipped: not a regular file, folder or symlink")
 		return nil
 	}
@@ -165,11 +222,10 @@ func (j *job) copyDir(src, dst string, info os.FileInfo) error {
 		return err
 	}
 	j.created = append(j.created, dst)
-	entries, err := os.ReadDir(src)
+	entries, err := sortedEntries(src)
 	if err != nil {
 		return err
 	}
-	sort.Slice(entries, func(a, b int) bool { return entries[a].Name() < entries[b].Name() })
 	for _, e := range entries {
 		if err := j.copy(filepath.Join(src, e.Name()), filepath.Join(dst, e.Name())); err != nil {
 			return err

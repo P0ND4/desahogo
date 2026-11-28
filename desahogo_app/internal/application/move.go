@@ -23,6 +23,10 @@ var (
 	ErrFileTooLarge      = errors.New("a file is too large for the drive's file system (4 GB limit)")
 )
 
+// ReasonChangedDuringMove: the original changed after it was copied, so it
+// was not moved to the Trash; the verified copy stays on the drive.
+const ReasonChangedDuringMove = "changed during the move: the original was kept and the copy stays on the drive"
+
 // Move phases, in order.
 const (
 	MovePhaseChecking = "checking"
@@ -191,6 +195,15 @@ func (s *MoveService) Move(ctx context.Context, paths []string, mount string, on
 			continue
 		}
 		res.Warnings = append(res.Warnings, rep.Warnings...)
+		// Anything added, removed or modified in the original since it was
+		// copied would be lost with it: it stays where it is.
+		if again, err := s.deps.Copier.Plan(ctx, it.src); err != nil || again.Fingerprint != rep.Fingerprint {
+			if ctx.Err() != nil {
+				return res, ctx.Err()
+			}
+			res.Failures = append(res.Failures, MoveFailure{Path: it.src, Destination: dst, Reason: ReasonChangedDuringMove})
+			continue
+		}
 		// The copy is complete and verified: only now may the original go.
 		if err := s.deps.Bin.Trash(it.src); err != nil {
 			res.Failures = append(res.Failures, MoveFailure{Path: it.src, Destination: dst,
