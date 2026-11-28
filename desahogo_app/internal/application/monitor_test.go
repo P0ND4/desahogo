@@ -342,3 +342,32 @@ func TestRunChecksAtStartupAndOnEachTick(t *testing.T) {
 	cancel()
 	<-done
 }
+
+type fakeSampler struct {
+	mu    sync.Mutex
+	calls [][2]int64
+}
+
+func (s *fakeSampler) ObserveFree(total, free int64) {
+	s.mu.Lock()
+	s.calls = append(s.calls, [2]int64{total, free})
+	s.mu.Unlock()
+}
+
+func TestCheckFeedsTheFreeSpaceSampler(t *testing.T) {
+	f := newMonitorFixture(t, domain.DefaultSettings(), 42*gB)
+	s := &fakeSampler{}
+	m := NewMonitorService(MonitorDeps{Disk: f.disk, Store: f.store, Notifier: f.notifier, Presenter: f.presenter, Sampler: s})
+	m.Check(context.Background())
+	m.Refresh()
+	if len(s.calls) != 1 || s.calls[0] != [2]int64{500 * gB, 42 * gB} {
+		t.Fatalf("sampler calls = %v", s.calls)
+	}
+	f.disk.mu.Lock()
+	f.disk.err = errors.New("unavailable")
+	f.disk.mu.Unlock()
+	m.Check(context.Background())
+	if len(s.calls) != 1 {
+		t.Fatalf("a failed read must not be sampled: calls = %v", s.calls)
+	}
+}
