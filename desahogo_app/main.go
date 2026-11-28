@@ -34,13 +34,14 @@ func main() {
 	walker := fswalk.New(runtime.NumCPU()*4, fswalk.DefaultSkips)
 	bin := macos.TrashBin{}
 	app := desktop.New(desktop.Deps{
-		Home:        home,
-		Roots:       []string{"/"},
-		Scan:        application.NewScanService(walker, domain.NewClassifier(home), topItems, time.Now),
-		Clean:       application.NewQuickCleanService(home, bin, fswalk.Meter{Walker: walker}),
-		Disk:        macos.DiskStats{},
-		Permissions: macos.Permissions{Home: home},
-		Reveal:      macos.RevealInFinder,
+		Home:             home,
+		Roots:            []string{"/"},
+		Scan:             application.NewScanService(walker, domain.NewClassifier(home), topItems, time.Now),
+		Clean:            application.NewQuickCleanService(home, bin, fswalk.Meter{Walker: walker}),
+		Disk:             macos.DiskStats{},
+		Permissions:      macos.Permissions{Home: home},
+		Reveal:           macos.RevealInFinder,
+		EnableFullScreen: macos.EnableNativeFullScreen,
 	})
 
 	err = wails.Run(&options.App{
@@ -54,6 +55,8 @@ func main() {
 		},
 		BackgroundColour: &options.RGBA{R: 19, G: 19, B: 20, A: 255},
 		OnStartup:        app.Startup,
+		OnDomReady:       app.DomReady,
+		Menu:             desktop.ApplicationMenu(app),
 		Bind:             []interface{}{app},
 		Mac: &mac.Options{
 			TitleBar:             mac.TitleBarHiddenInset(),

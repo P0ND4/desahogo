@@ -40,6 +40,8 @@ type Deps struct {
 	Disk        application.DiskStats
 	Permissions application.Permissions
 	Reveal      func(path string) error
+	// EnableFullScreen makes the window full-screen capable once it exists. Optional.
+	EnableFullScreen func()
 }
 
 // App is bound to the frontend; each exported method becomes a JS function.
@@ -56,6 +58,13 @@ func New(d Deps) *App { return &App{deps: d} }
 
 // Startup stores the Wails context. Wired to options.App.OnStartup.
 func (a *App) Startup(ctx context.Context) { a.ctx = ctx }
+
+// DomReady runs once the window and UI exist. Wired to options.App.OnDomReady.
+func (a *App) DomReady(context.Context) {
+	if a.deps.EnableFullScreen != nil {
+		a.deps.EnableFullScreen()
+	}
+}
 
 // GetOverview returns disk capacity and permission status.
 func (a *App) GetOverview() (Overview, error) {
