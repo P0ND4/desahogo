@@ -24,10 +24,40 @@ func TestAnalyzeTrashRunsOnlyTheRequestedTrashDetectors(t *testing.T) {
 	if calls := e.runner.displays(); len(calls) != 0 {
 		t.Fatalf("command probes ran: %v", calls)
 	}
-	// The analysis is kept so ApplyTrash can check paths against it.
-	res, err := e.svc.ApplyTrash(context.Background(), string(domain.RecPackageCaches), []string{testHome + "/.nuget/packages"})
+	// The analysis is kept so ApplyAnalyzedTrash can check paths against it.
+	res, err := e.svc.ApplyAnalyzedTrash(context.Background(), string(domain.RecPackageCaches), []string{testHome + "/.nuget/packages"})
 	if err != nil || res.Items != 1 || res.FreedBytes != 50 {
-		t.Fatalf("ApplyTrash = %+v, %v", res, err)
+		t.Fatalf("ApplyAnalyzedTrash = %+v, %v", res, err)
+	}
+}
+
+func TestAutomaticCleanupKeepsTheAppsAnalysis(t *testing.T) {
+	e := newEnv()
+	artifact(e, testHome+"/.nuget/packages", 50)
+	artifact(e, testHome+"/Library/Caches/CocoaPods", 60)
+	e.analyze(t) // the analysis the app shows
+	ctx := context.Background()
+	id := string(domain.RecPackageCaches)
+
+	// The automatic cleanup applies against its own analysis only.
+	if _, err := e.svc.ApplyAnalyzedTrash(ctx, id, []string{testHome + "/.nuget/packages"}); !errors.Is(err, ErrNotAnalyzed) {
+		t.Fatalf("ApplyAnalyzedTrash before AnalyzeTrash = %v, want ErrNotAnalyzed", err)
+	}
+	if _, err := e.svc.AnalyzeTrash(ctx, []domain.RecommendationID{domain.RecPackageCaches}); err != nil {
+		t.Fatal(err)
+	}
+	if res, err := e.svc.ApplyAnalyzedTrash(ctx, id, []string{testHome + "/.nuget/packages"}); err != nil || res.Items != 1 {
+		t.Fatalf("ApplyAnalyzedTrash = %+v, %v", res, err)
+	}
+
+	// The app's analysis is untouched: the user can still apply what it shows.
+	res, err := e.svc.Apply(ctx, id, []string{testHome + "/Library/Caches/CocoaPods"})
+	if err != nil || res.Items != 1 || res.FreedBytes != 60 {
+		t.Fatalf("Apply after the automatic cleanup = %+v, %v", res, err)
+	}
+	// And the CLI's ApplyTrash still uses the app's analysis, not the automatic one.
+	if _, err := e.svc.ApplyTrash(ctx, id, []string{testHome + "/.nuget/packages"}); !errors.Is(err, ErrNotAnalyzed) {
+		t.Fatalf("ApplyTrash after Apply = %v, want ErrNotAnalyzed", err)
 	}
 }
 

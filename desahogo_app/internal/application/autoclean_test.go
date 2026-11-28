@@ -73,7 +73,7 @@ func (r *fakeRecs) AnalyzeTrash(_ context.Context, ids []domain.RecommendationID
 	return r.recs, nil
 }
 
-func (r *fakeRecs) ApplyTrash(_ context.Context, id string, paths []string) (RecommendationResult, error) {
+func (r *fakeRecs) ApplyAnalyzedTrash(_ context.Context, id string, paths []string) (RecommendationResult, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.applied = append(r.applied, appliedTrash{id, paths})
