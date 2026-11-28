@@ -25,11 +25,17 @@ const maxOutput = 4 << 20
 // never mistake a cut output for a complete one.
 const truncatedMarker = "\n[output truncated]"
 
-// SearchPath lists where developer tools are installed on a Mac.
+// SearchPath lists where developer tools are installed on a Mac. Folders of
+// tools that install outside the usual ones (Ollama's app, conda's installers)
+// come last, so they never shadow a tool found earlier.
 func SearchPath(home string) []string {
 	return []string{
 		"/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin",
 		"/Applications/Docker.app/Contents/Resources/bin", filepath.Join(home, ".docker/bin"),
+		"/Applications/Ollama.app/Contents/Resources",
+		filepath.Join(home, "miniconda3/bin"), filepath.Join(home, "miniforge3/bin"),
+		filepath.Join(home, "anaconda3/bin"), filepath.Join(home, "opt/miniconda3/bin"),
+		filepath.Join(home, "opt/anaconda3/bin"),
 	}
 }
 

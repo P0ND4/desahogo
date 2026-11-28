@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -22,6 +23,26 @@ func TestSearchPathIncludesGUIFriendlyDirs(t *testing.T) {
 		}
 		if !found {
 			t.Errorf("missing %s in %v", want, got)
+		}
+	}
+}
+
+func TestSearchPathAppendsDeveloperToolDirsLast(t *testing.T) {
+	got := SearchPath("/Users/you")
+	base := []string{"/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin",
+		"/Applications/Docker.app/Contents/Resources/bin", "/Users/you/.docker/bin"}
+	if len(got) < len(base) || !reflect.DeepEqual(got[:len(base)], base) {
+		t.Fatalf("existing order changed: %v", got)
+	}
+	extra := got[len(base):]
+	for _, want := range []string{"/Applications/Ollama.app/Contents/Resources", "/Users/you/miniconda3/bin",
+		"/Users/you/miniforge3/bin", "/Users/you/anaconda3/bin", "/Users/you/opt/anaconda3/bin"} {
+		found := false
+		for _, d := range extra {
+			found = found || d == want
+		}
+		if !found {
+			t.Errorf("missing %s after the existing dirs in %v", want, got)
 		}
 	}
 }
