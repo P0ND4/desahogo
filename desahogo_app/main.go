@@ -15,6 +15,7 @@ import (
 
 	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/appinfo"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/execrun"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/filehash"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/fswalk"
@@ -60,6 +61,21 @@ func main() {
 		Bin:     bin,
 		Workers: 4,
 	})
+	runner := execrun.Runner{Dirs: execrun.SearchPath(home)}
+	uninstaller := application.NewUninstallerService(application.UninstallerDeps{
+		Home: home,
+		Roots: []application.AppRoot{
+			{Path: "/Applications", Nested: true},
+			{Path: filepath.Join(home, "Applications")},
+		},
+		FS:        macos.LocalFS{},
+		Bundles:   appinfo.BundleReader{Runner: runner},
+		Meter:     meter,
+		Processes: appinfo.Processes{Runner: runner},
+		Usage:     appinfo.Spotlight{Runner: runner},
+		Bin:       bin,
+		Workers:   4,
+	})
 	app := desktop.New(desktop.Deps{
 		Home:             home,
 		Roots:            []string{"/"},
@@ -67,6 +83,7 @@ func main() {
 		Clean:            application.NewQuickCleanService(home, bin, meter),
 		Recommendations:  recommendations,
 		Duplicates:       duplicates,
+		Uninstaller:      uninstaller,
 		Disk:             macos.DiskStats{},
 		Permissions:      macos.Permissions{Home: home},
 		Reveal:           macos.RevealInFinder,
