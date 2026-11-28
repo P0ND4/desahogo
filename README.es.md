@@ -108,7 +108,7 @@ Las recomendaciones también buscan el espacio que dejan las herramientas de des
 | Recomendación | Qué encuentra | Cómo limpia |
 | --- | --- | --- |
 | **Proyectos olvidados** | `node_modules`, `.venv`, `target` (Rust), `bin`/`obj` (.NET), `build`, `Pods` y `.gradle` dentro de proyectos que no tocas desde hace más de 90 días | Papelera; `npm install`, `dotnet build` y similares los regeneran |
-| **Runtimes del simulador de iOS** | Versiones del simulador que descargó Xcode (5–8 GB cada una); la más reciente de cada plataforma empieza sin seleccionar | `xcrun simctl runtime delete` (permanente) |
+| **Runtimes de simuladores de iOS** | Versiones del simulador que descargó Xcode (5–8 GB cada una); la más reciente de cada plataforma empieza sin seleccionar | `xcrun simctl runtime delete` (permanente) |
 | **Android** | Emuladores (sin seleccionar por defecto: guardan tus apps y datos) e imágenes del SDK | Papelera |
 | **Modelos de IA** | Modelos de Ollama y LM Studio | `ollama rm` (permanente) o Papelera para LM Studio |
 | **Cachés de paquetes** | Descargas de pip, Cargo, NuGet y CocoaPods | Papelera |

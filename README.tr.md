@@ -34,11 +34,11 @@ simülatörler, `node_modules`, uygulama önbellekleri, günlükler… Desahogo 
 
 ## Özellikler
 
-- **Tüm diski kategoriye göre tarama**: Uygulamalar, Sistem, Uygulama verileri, Önbellekler, Günlükler, Geliştirme, İndirilenler,
+- **Tüm diski kategoriye göre tarama**: Uygulamalar, Sistem, Uygulama verileri, Önbellekler, Günlükler, Geliştirici, İndirilenler,
   Fotoğraflar, Videolar, Ses, Belgeler, Arşivler ve yükleyiciler, Aygıt yedekleri, Çöp Sepeti ve Diğer.
 - **Önemli olanlar gruplanmış**: her `.app`, önbellek klasörü, `node_modules`, Xcode proje derlemesi veya iPhone yedeği
   gerçek boyutu ve dosya sayısıyla tek bir öğe olarak görünür.
-- Tüm diskteki **en büyük dosyalar**.
+- **En büyük dosyalar**: tüm disk genelinde.
 - **Hızlı temizlik**: yalnızca uygulamaların kendiliğinden yeniden oluşturduğu verilere dokunan tek bir düğme (uygulama önbellekleri, günlükler, Xcode
   DerivedData, simülatör önbellekleri, npm ve Gradle önbellekleri). Onaylamadan önce her birinin boyutunu görürsünüz.
   [Tam olarak neyi temizlediği](#hızlı-temizlik-ne-yapar).
@@ -48,13 +48,13 @@ simülatörler, `node_modules`, uygulama önbellekleri, günlükler… Desahogo 
 - **Hızlı ve hafif**: eşzamanlı Go tarayıcısı, sembolik bağlantılara karşı güvenli, sabit bağlantıları bir kez sayar ve diskteki gerçek
   (ayrılmış) boyutu kullanır. Uygulama yaklaşık 7 MB'tır.
 - **Gizli**: ağ erişimi yok, telemetri yok, hesap yok.
-- **Daha fazla araç**: öneriler (unutulmuş projeler ve geliştirici araçları dahil), alan haritası, geçmiş,
+- **Daha fazla araç**: öneriler (unutulan projeler ve geliştirici araçları dahil), alan haritası, geçmiş,
   kopyalar, kaldırıcı, otomatik temizlik, harici diske taşıma ve menü çubuğu uyarıları. [Aşağıya bakın](#araçlar).
 - **Komut satırı**: `desahogo` komutu Terminal'den tarar, temizler ve öneride bulunur.
   [Aşağıya bakın](#komut-satırı).
 - **Arka planda çalışmaya devam eder**: pencereyi kapattığınızda Desahogo menü çubuğunda, Dock simgesi olmadan
   çalışmaya devam eder; böylece uyarılar ve otomatik temizlik çalışmayı sürdürür. **Desahogo'dan Çık** veya ⌘Q ile çıkın ve
-  menü çubuğunda gizli olarak başlaması için **Girişte Aç**'ı açın.
+  menü çubuğunda gizli olarak başlaması için **Girişte aç**'ı açın.
 - **Sizin dilinizi konuşur**: English, Español, Português (Brasil), Français, Deutsch, Italiano, Nederlands,
   日本語, 简体中文, 한국어, Русский ve Türkçe; macOS'e göre otomatik seçilir ve istediğiniz zaman değiştirilebilir.
   [Kendi dilinizi ekleyin](CONTRIBUTING.md#add-a-language).
@@ -80,8 +80,8 @@ Genel bakışın ötesinde, Desahogo'nun kenar çubuğunda altı bölüm daha va
 | **Kopyalar** | Aynı dosyaları önce boyuta, sonra hash'e göre bulur. Her zaman en az bir kopyayı tutar, APFS klonlarını (daha az alan açarlar) işaretler ve hangi kopyaların Çöp Sepeti'ne gideceğini seçmenize izin verir. |
 | **Kaldırıcı** | Bir uygulamayı `~/Library` içindeki kalıntılarıyla birlikte (Application Support, Caches, Preferences, Containers…) kaldırır; bunlar bundle id veya ada göre tam olarak eşleştirilir. |
 | **Menü çubuğu ve uyarılar** | Boş alan her zaman menü çubuğunda görünür, hızlı eylemler sunar ve eşiğinizin (varsayılan olarak 10 GB) altına düştüğünüzde bildirim gönderir. |
-| **Otomatik temizlik** | Ayarlar'da hangi güvenli kaynakların günlük, haftalık veya aylık temizleneceğini seçin: uygulama önbellekleri, günlükler, Xcode DerivedData, simülatör, npm ve Gradle önbellekleri, paket önbellekleri, Slack/Discord/Spotify önbellekleri, aygıt desteği dosyaları ve unutulmuş projelerin bağımlılıkları. Her şey **Çöp Sepeti**'ne gider, asla kalıcı işlem çalıştırmaz ve bir bildirim ne kadar yer açtığını söyler ("Desahogo 3,2 GB yer açtı"). |
-| **Harici diske taşı** | Saklamak istediğiniz büyük dosyalar için (videolar, ISO'lar, iPhone yedekleri): Genel Bakış'tan veya Alan haritasından bağlı bir disk seçin. Her dosya kopyalanır, geri okunur ve SHA-256 ile doğrulanır; orijinal yalnızca kopyası doğrulandıktan sonra Çöp Sepeti'ne gider. |
+| **Otomatik temizlik** | Ayarlar'da hangi güvenli kaynakların günlük, haftalık veya aylık temizleneceğini seçin: uygulama önbellekleri, günlükler, Xcode DerivedData, simülatör, npm ve Gradle önbellekleri, paket önbellekleri, Slack/Discord/Spotify önbellekleri, aygıt desteği dosyaları ve unutulan proje bağımlılıkları. Her şey **Çöp Sepeti**'ne gider, asla kalıcı işlem çalıştırmaz ve bir bildirim ne kadar yer açtığını söyler ("Desahogo yer açtı: 3,2 GB"). |
+| **Harici bir diske taşı** | Saklamak istediğiniz büyük dosyalar için (videolar, ISO'lar, iPhone yedekleri): Genel Bakış'tan veya Alan haritasından bağlı bir disk seçin. Her dosya kopyalanır, geri okunur ve SHA-256 ile doğrulanır; orijinal yalnızca kopyası doğrulandıktan sonra Çöp Sepeti'ne gider. |
 | **Ayarlar** | Uyarı eşiği, menü çubuğu seçenekleri, pencere kapatıldığında çalışmaya devam etme, girişte açma, dil ve otomatik temizlik. |
 
 **Önce güvenlik:** dosya silme işlemleri her zaman Çöp Sepeti'ne gider. Kalıcı olarak silen işlemler (Docker, Homebrew,
@@ -96,7 +96,7 @@ onay gerektirir. Komutlar sabit bir izin listesinden gelir; arayüz yalnızca bi
 <img src="desahogo_docs/screenshots/uninstaller.png" alt="Kaldırıcı" width="440"/>
 <br/>
 <img src="desahogo_docs/screenshots/history.png" alt="Geçmiş" width="440"/>
-<img src="desahogo_docs/screenshots/move.png" alt="Harici diske taşı" width="440"/>
+<img src="desahogo_docs/screenshots/move.png" alt="Harici bir diske taşı" width="440"/>
 <br/>
 <img src="desahogo_docs/screenshots/settings.png" alt="Otomatik temizlik ile Ayarlar" width="440"/>
 </div>
@@ -107,8 +107,8 @@ onay gerektirir. Komutlar sabit bir izin listesinden gelir; arayüz yalnızca bi
 
 | Öneri | Ne bulur | Nasıl temizler |
 | --- | --- | --- |
-| **Unutulmuş projeler** | 90 günden uzun süredir dokunmadığınız projelerdeki `node_modules`, `.venv`, `target` (Rust), `bin`/`obj` (.NET), `build`, `Pods` ve `.gradle` | Çöp Sepeti; `npm install`, `dotnet build` ve benzerleri bunları yeniden oluşturur |
-| **iOS simülatör çalışma zamanları** | Xcode'un indirdiği simülatör sürümleri (her biri 5–8 GB); her platformun en yenisi seçilmemiş olarak başlar | `xcrun simctl runtime delete` (kalıcı) |
+| **Unutulan projeler** | 90 günden uzun süredir dokunmadığınız projelerdeki `node_modules`, `.venv`, `target` (Rust), `bin`/`obj` (.NET), `build`, `Pods` ve `.gradle` | Çöp Sepeti; `npm install`, `dotnet build` ve benzerleri bunları yeniden oluşturur |
+| **iOS simülatörü çalışma ortamları** | Xcode'un indirdiği simülatör sürümleri (her biri 5–8 GB); her platformun en yenisi seçilmemiş olarak başlar | `xcrun simctl runtime delete` (kalıcı) |
 | **Android** | Emülatörler (varsayılan olarak seçili değil: uygulamalarınızı ve verilerinizi içerirler) ve SDK sistem imajları | Çöp Sepeti |
 | **Yapay zekâ modelleri** | Ollama ve LM Studio modelleri | `ollama rm` (kalıcı) veya LM Studio için Çöp Sepeti |
 | **Paket önbellekleri** | pip, Cargo, NuGet ve CocoaPods indirmeleri | Çöp Sepeti |
@@ -197,9 +197,9 @@ ardından uygulamayı yeniden açın. İzin eksik olduğunda Desahogo kısayol i
 
 ### Bildirimlere izin verin (uyarılar için)
 
-Düşük alan uyarıları ve otomatik temizlik özeti macOS bildirimleridir. Desahogo noter onaylı olmadığı için
-macOS bunları sessizce engelleyebilir. **Ayarlar → Düşük alan uyarıları → Bildirim ayarlarını aç**'ı
-(veya **Sistem Ayarları → Bildirimler → Desahogo**'yu) açın ve **Bildirimlere İzin Ver**'i etkinleştirin, ardından kontrol etmek için **Test
+Az alan uyarıları ve otomatik temizlik özeti macOS bildirimleridir. Desahogo noter onaylı olmadığı için
+macOS bunları sessizce engelleyebilir. **Ayarlar → Az alan uyarıları → Bildirim ayarlarını aç**'ı
+(veya **Sistem Ayarları → Bildirimler → Desahogo**'yu) açın ve **Bildirimlere İzin Ver**'i etkinleştirin, ardından kontrol etmek için **Deneme
 uyarısı gönder**'i kullanın. macOS yine de reddederse Desahogo, uyarı gönderilmiş gibi davranmak yerine bunu size söyler.
 
 ### Gatekeeper uyarısı neden çıkıyor

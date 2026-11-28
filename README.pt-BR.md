@@ -34,8 +34,8 @@ simuladores, `node_modules`, caches de apps, registros… O Desahogo percorre **
 
 ## Recursos
 
-- **Análise do disco inteiro por categoria**: Aplicativos, Sistema, Dados de apps, Caches, Registros, Desenvolvimento, Downloads,
-  Fotos, Vídeos, Áudio, Documentos, Arquivos compactados e instaladores, Backups de dispositivos, Lixo e Outros.
+- **Análise do disco inteiro por categoria**: Aplicativos, Sistema, Dados de apps, Caches, Registros, Desenvolvedor, Downloads,
+  Fotos, Vídeos, Áudio, Documentos, Arquivos e instaladores, Backups de dispositivos, Lixo e Outros.
 - **O que importa, agrupado**: cada `.app`, pasta de cache, `node_modules`, build de projeto do Xcode ou backup de iPhone
   aparece como um único item com o seu tamanho real e número de arquivos.
 - **Maiores arquivos** de todo o disco.
@@ -48,7 +48,7 @@ simuladores, `node_modules`, caches de apps, registros… O Desahogo percorre **
 - **Rápido e leve**: analisador concorrente em Go, seguro com links simbólicos, conta hardlinks uma única vez e usa o tamanho real
   (alocado) em disco. O app tem cerca de 7 MB.
 - **Privado**: sem acesso à rede, sem telemetria, sem conta.
-- **Mais ferramentas**: recomendações (incluindo projetos esquecidos e ferramentas de desenvolvimento), mapa de espaço, histórico,
+- **Mais ferramentas**: recomendações (incluindo projetos esquecidos e ferramentas de desenvolvimento), mapa do espaço, histórico,
   duplicados, desinstalador, limpeza automática, mover para um disco externo e alertas na barra de menus. [Veja abaixo](#ferramentas).
 - **Linha de comando**: o comando `desahogo` analisa, limpa e recomenda pelo Terminal.
   [Veja abaixo](#linha-de-comando).
@@ -75,13 +75,13 @@ Além da visão geral, o Desahogo tem uma barra lateral com mais seis seções (
 | Ferramenta | O que faz |
 | --- | --- |
 | **Recomendações** | Diz *o que fazer* e faz com um clique usando o comando oficial de cada ferramenta: `docker system prune`, `brew cleanup`, `xcrun simctl delete unavailable`, suporte a dispositivos e arquivos antigos do Xcode, Downloads que você não abre há 90 dias e arquivos grandes intocados há 6 meses. Também lista os **instantâneos locais do Time Machine** e o espaço purgável que o macOS esconde do Finder. Veja [o que ele detecta para desenvolvedores](#recomendações-para-desenvolvedores). |
-| **Mapa de espaço** | Um treemap interativo do disco inteiro. Clique em uma pasta para abri-la, volte pela trilha de navegação, mostre ou envie qualquer pasta ao Lixo. |
+| **Mapa do espaço** | Um treemap interativo do disco inteiro. Clique em uma pasta para abri-la, volte pela trilha de navegação, mostre ou envie qualquer pasta ao Lixo. |
 | **Histórico** | Cada análise salva um pequeno resumo, e o espaço livre é medido ao longo do tempo. Veja um gráfico do seu espaço livre (7 dias, 30 dias, 90 dias ou tudo) e *o que cresceu* entre duas análises, por pasta e por categoria: "Docker +3,2 GB esta semana". |
 | **Duplicados** | Encontra arquivos idênticos por tamanho e depois por hash. Sempre mantém pelo menos uma cópia, sinaliza clones APFS (que liberam menos espaço) e deixa você escolher quais cópias vão para o Lixo. |
 | **Desinstalador** | Remove um app junto com os seus restos em `~/Library` (Application Support, Caches, Preferences, Containers…), identificados exatamente pelo bundle id ou pelo nome. |
 | **Barra de menus e alertas** | Espaço livre sempre visível na barra de menus, ações rápidas e uma notificação quando você fica abaixo do seu limite (10 GB por padrão). |
-| **Limpeza automática** | Nos Ajustes, escolha quais fontes seguras limpar diariamente, semanalmente ou mensalmente: caches de apps, registros, DerivedData do Xcode, caches do simulador, do npm e do Gradle, caches de pacotes, caches do Slack/Discord/Spotify, arquivos de suporte a dispositivos e dependências de projetos esquecidos. Tudo vai para o **Lixo**, nunca executa ações permanentes, e uma notificação informa quanto foi liberado ("Desahogo liberou 3,2 GB"). |
-| **Mover para disco externo** | Para arquivos grandes que você quer manter (vídeos, ISOs, backups de iPhone): escolha um disco conectado na Visão geral ou no Mapa de espaço. Cada arquivo é copiado, lido de volta e verificado com SHA-256; o original só vai para o Lixo depois que a cópia é verificada. |
+| **Limpeza automática** | Nos Ajustes, escolha quais fontes seguras limpar diariamente, semanalmente ou mensalmente: caches de apps, registros, DerivedData do Xcode, caches do simulador, do npm e do Gradle, caches de pacotes, caches do Slack/Discord/Spotify, arquivos de suporte a dispositivos e dependências de projetos esquecidos. Tudo vai para o **Lixo**, nunca executa ações permanentes, e uma notificação informa quanto foi liberado ("O Desahogo liberou 3,2 GB"). |
+| **Mover para um disco externo** | Para arquivos grandes que você quer manter (vídeos, ISOs, backups de iPhone): escolha um disco conectado na Visão geral ou no Mapa de espaço. Cada arquivo é copiado, lido de volta e verificado com SHA-256; o original só vai para o Lixo depois que a cópia é verificada. |
 | **Ajustes** | Limite de alerta, opções da barra de menus, continuar ativo ao fechar a janela, abrir ao iniciar sessão, idioma e limpeza automática. |
 
 **Segurança em primeiro lugar:** remoções de arquivos sempre vão para o Lixo. Ações que apagam permanentemente (Docker, Homebrew,
@@ -90,7 +90,7 @@ confirmação explícita. Os comandos vêm de uma lista fixa de permissões; a i
 
 <div align="center">
 <img src="desahogo_docs/screenshots/recommendations.png" alt="Recomendações" width="440"/>
-<img src="desahogo_docs/screenshots/map.png" alt="Mapa de espaço" width="440"/>
+<img src="desahogo_docs/screenshots/map.png" alt="Mapa do espaço" width="440"/>
 <br/>
 <img src="desahogo_docs/screenshots/duplicates.png" alt="Duplicados" width="440"/>
 <img src="desahogo_docs/screenshots/uninstaller.png" alt="Desinstalador" width="440"/>

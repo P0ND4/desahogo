@@ -34,8 +34,8 @@ simulateurs, `node_modules`, caches d’apps, journaux… Desahogo parcourt **ch
 
 ## Fonctionnalités
 
-- **Analyse de tout le disque par catégorie** : Applications, Système, Données d’apps, Caches, Journaux, Développement, Téléchargements,
-  Photos, Vidéos, Audio, Documents, Archives et programmes d’installation, Sauvegardes d’appareils, Corbeille et Autres.
+- **Analyse de tout le disque par catégorie** : Applications, Système, Données des apps, Caches, Journaux, Développeur, Téléchargements,
+  Photos, Vidéos, Audio, Documents, Archives et installeurs, Sauvegardes d’appareils, Corbeille et Autres.
 - **L’essentiel, regroupé** : chaque `.app`, dossier de cache, `node_modules`, compilation de projet Xcode ou sauvegarde d’iPhone
   apparaît comme un seul élément avec sa taille réelle et son nombre de fichiers.
 - **Plus gros fichiers** de tout le disque.
@@ -78,7 +78,7 @@ Au-delà de la vue d’ensemble, Desahogo dispose d’une barre latérale avec s
 | **Carte de l’espace** | Une carte proportionnelle (treemap) interactive de tout le disque. Cliquez sur un dossier pour l’ouvrir, revenez avec le fil d’Ariane, affichez ou placez n’importe quel dossier dans la Corbeille. |
 | **Historique** | Chaque analyse enregistre un petit résumé, et l’espace libre est mesuré au fil du temps. Visualisez un graphique de votre espace libre (7 jours, 30 jours, 90 jours ou tout) et *ce qui a grossi* entre deux analyses, par dossier et par catégorie : « Docker +3,2 Go cette semaine ». |
 | **Doublons** | Trouve les fichiers identiques par taille, puis par empreinte (hash). Garde toujours au moins une copie, signale les clones APFS (qui libèrent moins d’espace) et vous laisse choisir quelles copies partent à la Corbeille. |
-| **Désinstallateur** | Supprime une app avec ses restes dans `~/Library` (Application Support, Caches, Preferences, Containers…), identifiés exactement par bundle id ou par nom. |
+| **Désinstallation** | Supprime une app avec ses restes dans `~/Library` (Application Support, Caches, Preferences, Containers…), identifiés exactement par bundle id ou par nom. |
 | **Barre des menus et alertes** | L’espace libre toujours visible dans la barre des menus, des actions rapides et une notification quand vous passez sous votre seuil (10 Go par défaut). |
 | **Nettoyage automatique** | Dans les Réglages, choisissez quelles sources sûres nettoyer chaque jour, chaque semaine ou chaque mois : caches d’apps, journaux, DerivedData de Xcode, caches du simulateur, npm et Gradle, caches de paquets, caches de Slack/Discord/Spotify, fichiers de prise en charge d’appareils et dépendances de projets oubliés. Tout part à la **Corbeille**, aucune action définitive n’est jamais exécutée, et une notification vous indique combien d’espace a été libéré (« Desahogo a libéré 3,2 Go »). |
 | **Déplacer vers un disque externe** | Pour les gros fichiers que vous voulez garder (vidéos, ISO, sauvegardes d’iPhone) : choisissez un disque connecté depuis la Vue d’ensemble ou la Carte de l’espace. Chaque fichier est copié, relu et vérifié avec SHA-256 ; l’original ne part à la Corbeille qu’une fois sa copie vérifiée. |
@@ -93,7 +93,7 @@ confirmation explicite. Les commandes proviennent d’une liste fixe ; l’inter
 <img src="desahogo_docs/screenshots/map.png" alt="Carte de l’espace" width="440"/>
 <br/>
 <img src="desahogo_docs/screenshots/duplicates.png" alt="Doublons" width="440"/>
-<img src="desahogo_docs/screenshots/uninstaller.png" alt="Désinstallateur" width="440"/>
+<img src="desahogo_docs/screenshots/uninstaller.png" alt="Désinstallation" width="440"/>
 <br/>
 <img src="desahogo_docs/screenshots/history.png" alt="Historique" width="440"/>
 <img src="desahogo_docs/screenshots/move.png" alt="Déplacer vers un disque externe" width="440"/>
@@ -113,7 +113,7 @@ Les recommandations recherchent aussi l’espace laissé par les outils de déve
 | **Modèles d’IA** | Modèles Ollama et LM Studio | `ollama rm` (définitif) ou Corbeille pour LM Studio |
 | **Caches de paquets** | Téléchargements de pip, Cargo, NuGet et CocoaPods | Corbeille |
 | **conda** | Cache de paquets | `conda clean --all` (définitif) |
-| **Caches d’apps** | Caches de Slack, Discord et Spotify, ignorés tant que l’app est ouverte | Corbeille |
+| **Caches des apps** | Caches de Slack, Discord et Spotify, ignorés tant que l’app est ouverte | Corbeille |
 
 Développez n’importe quelle carte pour voir chaque élément et choisir lesquels nettoyer.
 
@@ -198,7 +198,7 @@ puis rouvrez l’app. Desahogo affiche une bannière avec un raccourci lorsque l
 ### Autorisez les notifications (pour les alertes)
 
 Les alertes d’espace faible et le résumé du nettoyage automatique sont des notifications macOS. Comme Desahogo n’est pas
-notarié, macOS peut les bloquer sans prévenir. Ouvrez **Réglages → Alertes d’espace faible → Ouvrir les réglages de notification**
+notarié, macOS peut les bloquer sans prévenir. Ouvrez **Réglages → Alertes d’espace faible → Ouvrir les réglages des notifications**
 (ou **Réglages Système → Notifications → Desahogo**), activez **Autoriser les notifications**, puis utilisez **Envoyer une alerte
 de test** pour vérifier. Si macOS refuse encore, Desahogo vous le dit au lieu de faire comme si l’alerte avait été envoyée.
 
