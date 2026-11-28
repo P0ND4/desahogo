@@ -3,12 +3,13 @@
 import * as App from '../../wailsjs/go/desktop/App'
 import {EventsOn, WindowToggleMaximise} from '../../wailsjs/runtime/runtime'
 import type {
-  CleanPreview, CleanResult, Overview, RecommendationResult, RecommendationsReport, ScanProgress, ScanResult,
+  CleanPreview, CleanResult, DuplicateProgress, DuplicatesReport, DuplicatesTrashResult, Overview, RecommendationResult,
+  RecommendationsReport, ScanProgress, ScanResult,
 } from './types'
 import {parseSection, type SectionId} from './navigation'
 import {
-  demoCleanResult, demoOverview, demoPreview, demoProgress, demoRecommendationBytes, demoRecommendations, demoResult,
-  demoScanStartedAgoMs,
+  demoCleanResult, demoDuplicateProgress, demoDuplicates, demoNoDuplicates, demoOverview, demoPreview, demoProgress,
+  demoRecommendationBytes, demoRecommendations, demoResult, demoScanStartedAgoMs, demoTrashDuplicates,
 } from './demo'
 
 export interface Backend {
@@ -25,6 +26,15 @@ export interface Backend {
   getRecommendations(): Promise<RecommendationsReport>
   /** Runs a recommendation by ID; paths selects items of a Trash recommendation. */
   applyRecommendation(id: string, paths: string[]): Promise<RecommendationResult>
+  /** Starts the read-only duplicate scan of the home folder; results arrive as events. */
+  startDuplicateScan(): Promise<void>
+  cancelDuplicateScan(): Promise<void>
+  /** Moves copies from the last duplicate scan to the Trash; the backend always keeps one copy. */
+  trashDuplicates(paths: string[]): Promise<DuplicatesTrashResult>
+  onDuplicatesProgress(cb: (p: DuplicateProgress) => void): () => void
+  onDuplicatesDone(cb: (r: DuplicatesReport) => void): () => void
+  onDuplicatesError(cb: (message: string) => void): () => void
+  onDuplicatesCancelled(cb: () => void): () => void
   /** Localizes native menus. */
   setLanguage(lang: string): Promise<void>
   toggleMaximise(): void
@@ -45,6 +55,13 @@ const wailsBackend: Backend = {
   openFullDiskAccessSettings: () => App.OpenFullDiskAccessSettings(),
   getRecommendations: () => App.GetRecommendations(),
   applyRecommendation: (id, paths) => App.ApplyRecommendation(id, paths),
+  startDuplicateScan: () => App.StartDuplicateScan(),
+  cancelDuplicateScan: () => App.CancelDuplicateScan(),
+  trashDuplicates: paths => App.TrashDuplicates(paths),
+  onDuplicatesProgress: cb => EventsOn('duplicates:progress', cb),
+  onDuplicatesDone: cb => EventsOn('duplicates:done', cb),
+  onDuplicatesError: cb => EventsOn('duplicates:error', cb),
+  onDuplicatesCancelled: cb => EventsOn('duplicates:cancelled', cb),
   setLanguage: lang => App.SetLanguage(lang),
   toggleMaximise: () => WindowToggleMaximise(),
   onScanProgress: cb => EventsOn('scan:progress', cb),
@@ -59,6 +76,11 @@ function createDemoBackend(): Backend {
   const listeners = {progress: new Set<(p: ScanProgress) => void>(), done: new Set<(r: ScanResult) => void>()}
   const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
   const applied = new Set<string>()
+  const dup = {
+    progress: new Set<(p: DuplicateProgress) => void>(), done: new Set<(r: DuplicatesReport) => void>(),
+    cancelled: new Set<() => void>(), timers: [] as ReturnType<typeof setTimeout>[], report: demoDuplicates,
+  }
+  const on = <T>(set: Set<T>, cb: T) => (set.add(cb), () => void set.delete(cb))
   return {
     getOverview: async () => demoOverview,
     startScan: async () => {
@@ -79,6 +101,32 @@ function createDemoBackend(): Backend {
       applied.add(id)
       return {freedBytes, items: Math.max(1, paths.length), failures: [], ran: [], usedAdmin: false}
     },
+    startDuplicateScan: async () => {
+      const steps: [number, DuplicateProgress][] = [
+        [200, {...demoDuplicateProgress, phase: 'listing', candidates: 0, compared: 0, bytesHashed: 0, bytesToHash: 0}],
+        [900, {...demoDuplicateProgress, phase: 'comparing', compared: 12, bytesHashed: 0, bytesToHash: 0}],
+        [1600, demoDuplicateProgress],
+      ]
+      dup.timers = steps.map(([ms, p]) => setTimeout(() => dup.progress.forEach(cb => cb(p)), ms))
+      dup.timers.push(setTimeout(() => {
+        dup.report = demoDuplicates
+        dup.done.forEach(cb => cb(demoDuplicates))
+      }, 2800))
+    },
+    cancelDuplicateScan: async () => {
+      dup.timers.forEach(clearTimeout)
+      dup.cancelled.forEach(cb => cb())
+    },
+    trashDuplicates: async paths => {
+      await wait(800)
+      const res = demoTrashDuplicates(dup.report, paths)
+      dup.report = res.report
+      return res
+    },
+    onDuplicatesProgress: cb => on(dup.progress, cb),
+    onDuplicatesDone: cb => on(dup.done, cb),
+    onDuplicatesError: () => () => {},
+    onDuplicatesCancelled: cb => on(dup.cancelled, cb),
     setLanguage: async () => {},
     toggleMaximise: () => {},
     onScanProgress: cb => (listeners.progress.add(cb), () => listeners.progress.delete(cb)),
@@ -116,6 +164,21 @@ export const demoInitial = {
   progress: demoScene === 'scanning' ? demoProgress : null,
   startedAt: demoScene === 'scanning' ? Date.now() - demoScanStartedAgoMs : null,
 }
+
+/**
+ * Demo state of the Duplicates section: `&dup=scanning|empty|confirm` (else results in the `done` scenes).
+ * `confirm` opens the Trash confirmation over the results.
+ */
+export const demoDuplicatesInitial = (() => {
+  const none = {report: null as DuplicatesReport | null, progress: null as DuplicateProgress | null, confirm: false}
+  if (inWails) return none
+  const dupParam = new URLSearchParams(window.location.search).get('dup')
+  if (dupParam === 'scanning') return {...none, progress: demoDuplicateProgress}
+  if (dupParam === 'empty') return {...none, report: demoNoDuplicates}
+  if (dupParam === 'confirm') return {...none, report: demoDuplicates, confirm: true}
+  if (demoScene === 'done' || demoScene === 'clean' || demoScene === 'cleaned') return {...none, report: demoDuplicates}
+  return none
+})()
 
 export function errorMessage(e: unknown): string {
   if (typeof e === 'string') return e
