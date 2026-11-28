@@ -463,7 +463,7 @@ func (s *DuplicatesService) Trash(ctx context.Context, paths []string) (Duplicat
 // unchanged reports whether a scanned file is still there with the same size and date.
 func (s *DuplicatesService) unchanged(f DuplicateFile) bool {
 	meta, err := s.deps.FS.Stat(f.Path)
-	return err == nil && !meta.IsDir && meta.Modified.UnixMilli() == f.ModifiedMs
+	return err == nil && !meta.IsDir && meta.Length == f.Bytes && meta.Modified.UnixMilli() == f.ModifiedMs
 }
 
 func fileIn(g DuplicateGroup, path string) DuplicateFile {

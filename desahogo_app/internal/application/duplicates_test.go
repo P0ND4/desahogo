@@ -30,7 +30,7 @@ func (dupFS) Stat(path string) (application.FileMeta, error) {
 	if err != nil {
 		return application.FileMeta{}, err
 	}
-	return application.FileMeta{IsDir: info.IsDir(), Size: info.Size(), Modified: info.ModTime()}, nil
+	return application.FileMeta{IsDir: info.IsDir(), Size: info.Size(), Length: info.Size(), Modified: info.ModTime()}, nil
 }
 
 type dupBin struct {
@@ -444,5 +444,36 @@ func TestTrashDuplicatesRefusesFilesChangedSinceTheScan(t *testing.T) {
 	}
 	if res.MovedItems != 0 || len(res.Failures) != 1 {
 		t.Fatalf("changed file was trashed: %+v", res)
+	}
+}
+
+func TestTrashDuplicatesRefusesFilesWhoseSizeChangedButNotTheirDate(t *testing.T) {
+	f := newDupFixture(t)
+	_, b, _ := threeCopies(t, f)
+	// Same modification time as at scan time, different length.
+	f.write(t, "Downloads/b.jpg", content(1, mb+10), day.Add(time.Hour))
+	res, err := f.svc.Trash(context.Background(), []string{b})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.MovedItems != 0 || len(res.Failures) != 1 || res.Failures[0].Path != b {
+		t.Fatalf("resized file was trashed: %+v", res)
+	}
+	if len(f.bin.moved) != 0 {
+		t.Fatalf("trash received %v", f.bin.moved)
+	}
+}
+
+func TestTrashDuplicatesRefusesWhenTheKeptCopyChangedSize(t *testing.T) {
+	f := newDupFixture(t)
+	a, b, c := threeCopies(t, f)
+	f.write(t, "Pictures/a.jpg", content(1, mb+10), day)
+	f.write(t, "Desktop/c.jpg", content(1, mb+10), day.Add(2*time.Hour))
+	_, err := f.svc.Trash(context.Background(), []string{b})
+	if !errors.Is(err, application.ErrWouldTrashAllCopies) {
+		t.Fatalf("err = %v, want ErrWouldTrashAllCopies (a=%s c=%s)", err, a, c)
+	}
+	if len(f.bin.moved) != 0 {
+		t.Fatalf("trash received %v", f.bin.moved)
 	}
 }
