@@ -1,0 +1,187 @@
+package application
+
+import (
+	"context"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+)
+
+// Limits of the search for forgotten projects in the home folder.
+const (
+	// projectWalkDepth is how deep below the home folder projects are looked for.
+	projectWalkDepth = 6
+	// projectWalkMaxDirs bounds how many folders one analysis lists.
+	projectWalkMaxDirs = 200_000
+	// projectSourceEntries bounds how many entries of each source folder are dated.
+	projectSourceEntries = 500
+)
+
+// project is a folder with a project marker file, as seen right now.
+type project struct {
+	// lastUsed is the newest modification among its files and source folders,
+	// leaving out the regenerable folders themselves.
+	lastUsed  time.Time
+	artifacts []string
+}
+
+func projectEntries(entries []DirEntry) []domain.ProjectEntry {
+	out := make([]domain.ProjectEntry, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, domain.ProjectEntry{Name: e.Name, IsDir: e.IsDir && !e.IsSymlink})
+	}
+	return out
+}
+
+// inspectProject dates a project folder and lists which of its regenerable
+// folders exist. ok is false when dir is not a project.
+func (s *RecommendationsService) inspectProject(dir string, entries []DirEntry) (project, bool) {
+	pe := projectEntries(entries)
+	if !domain.IsProject(pe) {
+		return project{}, false
+	}
+	candidates := map[string]bool{}
+	for _, c := range domain.ProjectArtifactCandidates(pe) {
+		candidates[c] = true
+	}
+	var p project
+	seen := func(t time.Time) {
+		if t.After(p.lastUsed) {
+			p.lastUsed = t
+		}
+	}
+	for _, e := range entries {
+		if e.Name == ".DS_Store" {
+			continue
+		}
+		path := filepath.Join(dir, e.Name)
+		if candidates[e.Name] {
+			if s.isArtifact(path, e) {
+				p.artifacts = append(p.artifacts, path)
+			}
+			continue
+		}
+		meta, err := s.deps.FS.Stat(path)
+		if err != nil {
+			continue
+		}
+		seen(meta.Modified)
+		if !e.IsDir || e.IsSymlink || strings.HasPrefix(e.Name, ".") {
+			continue
+		}
+		// Editing a file inside a source folder may not change the folder's date.
+		children, err := s.deps.FS.ReadDir(path)
+		if err != nil {
+			continue
+		}
+		for i, c := range children {
+			if i >= projectSourceEntries {
+				break
+			}
+			if c.Name == ".DS_Store" {
+				continue
+			}
+			if m, err := s.deps.FS.Stat(filepath.Join(path, c.Name)); err == nil {
+				seen(m.Modified)
+			}
+		}
+	}
+	return p, true
+}
+
+// isArtifact reports whether a candidate entry really is a regenerable folder
+// that may move to the Trash.
+func (s *RecommendationsService) isArtifact(path string, e DirEntry) bool {
+	if !e.IsDir || e.IsSymlink || !domain.IsSafeToTrash(s.deps.Home, path) {
+		return false
+	}
+	if meta, err := s.deps.FS.Stat(path); err != nil || !meta.IsDir {
+		return false
+	}
+	if domain.ArtifactNeedsVenvMarker(e.Name) {
+		cfg, err := s.deps.FS.Stat(filepath.Join(path, "pyvenv.cfg"))
+		return err == nil && !cfg.IsDir
+	}
+	return true
+}
+
+func (s *RecommendationsService) detectForgottenProjects(ctx context.Context) (Recommendation, error) {
+	home := filepath.Clean(s.deps.Home)
+	now := s.deps.Now()
+	rec := Recommendation{}
+	visited := 0
+	var visit func(dir string, depth int) error
+	visit = func(dir string, depth int) error {
+		entries, err := s.deps.FS.ReadDir(dir)
+		if err != nil {
+			return nil
+		}
+		if depth > 0 {
+			if p, ok := s.inspectProject(dir, entries); ok {
+				// A project is not searched further: nested folders are its own.
+				if now.Sub(p.lastUsed) >= domain.ForgottenProjectAge {
+					s.addProject(ctx, &rec, dir, p)
+				}
+				return nil
+			}
+		}
+		if depth >= projectWalkDepth {
+			return nil
+		}
+		for _, e := range entries {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if !e.IsDir || e.IsSymlink || domain.SkipDirInProjectWalk(e.Name, depth+1) {
+				continue
+			}
+			if visited++; visited > projectWalkMaxDirs {
+				return nil
+			}
+			if err := visit(filepath.Join(dir, e.Name), depth+1); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := visit(home, 0); err != nil {
+		return Recommendation{}, err
+	}
+	return finishTrash(rec)
+}
+
+func (s *RecommendationsService) addProject(ctx context.Context, rec *Recommendation, dir string, p project) {
+	for _, a := range p.artifacts {
+		it, err := s.item(ctx, a)
+		if err != nil || it.Bytes <= 0 {
+			continue
+		}
+		it.Name = filepath.Base(dir) + "/" + filepath.Base(a)
+		it.Group = dir
+		it.LastUsedMs = p.lastUsed.UnixMilli()
+		rec.Items = append(rec.Items, it)
+		rec.Bytes += it.Bytes
+	}
+}
+
+// stillForgotten re-checks a forgotten project's folder right before it moves:
+// the project must still be of the same type and still be untouched.
+func (s *RecommendationsService) stillForgotten(artifactPath string) bool {
+	dir := filepath.Dir(artifactPath)
+	entries, err := s.deps.FS.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	p, ok := s.inspectProject(dir, entries)
+	if !ok || s.deps.Now().Sub(p.lastUsed) < domain.ForgottenProjectAge {
+		return false
+	}
+	for _, a := range p.artifacts {
+		if a == artifactPath {
+			return true
+		}
+	}
+	return false
+}
