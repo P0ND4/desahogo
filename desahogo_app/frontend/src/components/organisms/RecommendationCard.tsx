@@ -1,6 +1,6 @@
-import type {Recommendation} from '../../lib/types'
+import type {Recommendation, RecommendationItem} from '../../lib/types'
 import {formatBytes, formatCount, shortenPath} from '../../lib/format'
-import {isTrash, selectedBytes} from '../../lib/recommendations'
+import {groupItems, isSelectable, isTrash, selectedBytes, selectedCommands} from '../../lib/recommendations'
 import {useI18n} from '../../i18n/I18nProvider'
 import {Button} from '../atoms/Button'
 import {Checkbox} from '../atoms/Checkbox'
@@ -41,7 +41,10 @@ export function RecommendationCard(props: RecommendationCardProps) {
   const {t, locale} = useI18n()
   const look = recommendationLook(rec.id)
   const trash = isTrash(rec)
+  const selectable = isSelectable(rec)
   const bytes = selectedBytes(rec, selected)
+  const commands = selectedCommands(rec, selected)
+  const groups = groupItems(rec.items)
   const chosen = rec.items.filter(i => selected.has(i.path)).length
   const allSelected = chosen === rec.items.length
   const date = (ms: number) => new Intl.DateTimeFormat(locale, {dateStyle: 'medium'}).format(ms)
@@ -59,15 +62,19 @@ export function RecommendationCard(props: RecommendationCardProps) {
           <p className="text-xs text-muted mt-1 leading-snug line-clamp-2">{t(`recommendations.items.${rec.id}.description`)}</p>
         </button>
         <div className="text-right shrink-0 min-w-24 whitespace-nowrap">
-          <div className="text-lg font-semibold tabular-nums">{formatBytes(bytes, locale)}</div>
-          {trash && (
+          {selectable && chosen === 0 ? (
+            <div className="text-lg font-semibold tabular-nums text-muted">{t('recommendations.upTo', {size: formatBytes(rec.bytes, locale)})}</div>
+          ) : (
+            <div className="text-lg font-semibold tabular-nums">{formatBytes(bytes, locale)}</div>
+          )}
+          {selectable && (
             <div className="text-[11px] text-muted tabular-nums">
               {t('recommendations.selectedCount', {count: formatCount(chosen, locale), total: formatCount(rec.items.length, locale)})}
             </div>
           )}
         </div>
         <Button variant={rec.permanent ? 'danger' : 'primary'} size="sm" icon={trash ? 'trash' : 'broom'}
-                disabled={busy || (trash && chosen === 0)} onClick={onApply} className="min-w-[160px] shrink-0">
+                disabled={busy || (selectable && chosen === 0)} onClick={onApply} className="min-w-[160px] shrink-0">
           {applying ? t('recommendations.applying') : trash ? t('recommendations.actionTrash') : t('recommendations.actionRun')}
         </Button>
         <button onClick={onToggleExpanded} aria-expanded={expanded} title={t('recommendations.whatHappens')}
@@ -86,17 +93,17 @@ export function RecommendationCard(props: RecommendationCardProps) {
             </div>
             <p className="text-xs text-muted mt-2">{trash ? t('recommendations.trashIntro') : t('recommendations.commandIntro')}</p>
 
-            {!trash && (
+            {!trash && commands.length > 0 && (
               <pre className="mt-3 rounded-xl bg-black/40 ring-1 ring-white/5 px-3 py-2.5 text-xs font-mono text-text/90
-                              whitespace-pre-wrap break-all select-text">
-                {rec.commands.map(c => `$ ${c}`).join('\n')}
+                              whitespace-pre-wrap break-all select-text max-h-40 overflow-y-auto scrollbar-thin">
+                {commands.map(c => `$ ${c}`).join('\n')}
               </pre>
             )}
             {rec.needsAdmin && <p className="text-xs text-muted mt-2 flex items-center gap-1.5"><Icon name="lock" size={13}/>{t('recommendations.needsAdmin')}</p>}
 
             {rec.items.length > 0 && (
               <>
-                {trash && (
+                {selectable && (
                   <div className="flex items-center justify-between mt-3">
                     <span className="text-xs text-muted tabular-nums">
                       {t('recommendations.selectedCount', {count: formatCount(chosen, locale), total: formatCount(rec.items.length, locale)})}
@@ -106,19 +113,32 @@ export function RecommendationCard(props: RecommendationCardProps) {
                     </Button>
                   </div>
                 )}
-                <ul className="mt-2 divide-y divide-white/5 max-h-64 overflow-y-auto scrollbar-thin pr-1">
-                  {rec.items.map(it => (
-                    <li key={it.path} className="flex items-center gap-3 py-2">
-                      {trash && <Checkbox checked={selected.has(it.path)} disabled={busy} label={it.name}
-                                          onChange={() => onToggleItem(it.path)}/>}
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm truncate">{it.name}</div>
-                        <div className="text-[11px] text-muted truncate font-mono" title={it.path}>{shortenPath(it.path, home)}</div>
-                      </div>
-                      {it.modifiedMs > 0 && (
-                        <span className="text-[11px] text-muted shrink-0">{t('recommendations.modified', {date: date(it.modifiedMs)})}</span>
+                <ul className="mt-2 max-h-72 overflow-y-auto scrollbar-thin pr-1">
+                  {groups.map(g => (
+                    <li key={g.group || '-'} className={g.group ? 'mt-2 first:mt-0' : ''}>
+                      {g.group && (
+                        <div className="flex items-center gap-2 pt-1 pb-1.5 border-b border-white/5">
+                          <Icon name={isProject(g.group) ? 'folder' : 'package'} size={13} className="text-muted shrink-0"/>
+                          <span className="text-xs font-medium truncate">{isProject(g.group) ? baseName(g.group) : g.group}</span>
+                          {isProject(g.group) && (
+                            <span className="text-[11px] text-muted font-mono truncate min-w-0" title={g.group}>{shortenPath(g.group, home)}</span>
+                          )}
+                          <span className="flex-1"/>
+                          {isProject(g.group) && (g.items[0].lastUsedMs ?? 0) > 0 && (
+                            <span className="text-[11px] text-muted shrink-0">
+                              {t('recommendations.untouchedSince', {date: date(g.items[0].lastUsedMs!)})}
+                            </span>
+                          )}
+                          <span className="text-[11px] text-muted tabular-nums shrink-0 w-20 text-right">{formatBytes(g.bytes, locale)}</span>
+                        </div>
                       )}
-                      <span className="text-sm tabular-nums shrink-0 w-20 text-right">{formatBytes(it.bytes, locale)}</span>
+                      <ul className="divide-y divide-white/5">
+                        {g.items.map(it => (
+                          <ItemRow key={it.path} it={it} home={home} selectable={selectable} busy={busy}
+                                   checked={selected.has(it.path)} onToggle={() => onToggleItem(it.path)}
+                                   date={isProject(it.group ?? '') ? null : itemDate(it)}/>
+                        ))}
+                      </ul>
                     </li>
                   ))}
                 </ul>
@@ -128,5 +148,54 @@ export function RecommendationCard(props: RecommendationCardProps) {
         </div>
       )}
     </section>
+  )
+}
+
+const isProject = (group: string) => group.startsWith('/')
+const baseName = (path: string) => path.split('/').filter(Boolean).pop() ?? path
+
+/** The date worth showing for an item: when it was last used, else when it changed. */
+function itemDate(it: RecommendationItem): { kind: 'lastUsed' | 'modified'; ms: number } | null {
+  if ((it.lastUsedMs ?? 0) > 0) return {kind: 'lastUsed', ms: it.lastUsedMs!}
+  if (it.modifiedMs > 0) return {kind: 'modified', ms: it.modifiedMs}
+  return null
+}
+
+interface ItemRowProps {
+  it: RecommendationItem
+  home: string
+  selectable: boolean
+  busy: boolean
+  checked: boolean
+  date: ReturnType<typeof itemDate>
+  onToggle: () => void
+}
+
+function ItemRow({it, home, selectable, busy, checked, date, onToggle}: ItemRowProps) {
+  const {t, locale} = useI18n()
+  const fmt = (ms: number) => new Intl.DateTimeFormat(locale, {dateStyle: 'medium'}).format(ms)
+  return (
+    <li className="flex items-center gap-3 py-2">
+      {selectable && <Checkbox checked={checked} disabled={busy} label={it.name} onChange={onToggle}/>}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-sm truncate">{it.name}</span>
+          {it.note && (
+            <span className="text-[10px] text-muted bg-white/5 px-1.5 py-0.5 rounded-md shrink-0 whitespace-nowrap">
+              {t(`recommendations.notes.${it.note}`)}
+            </span>
+          )}
+        </div>
+        <div className="text-[11px] text-muted truncate font-mono" title={it.command || it.path}>
+          {it.command || shortenPath(it.path, home)}
+        </div>
+      </div>
+      {date && (
+        <span className="text-[11px] text-muted shrink-0">
+          {t(date.kind === 'lastUsed' ? 'recommendations.lastUsed' : 'recommendations.modified', {date: fmt(date.ms)})}
+        </span>
+      )}
+      <span className="text-sm tabular-nums shrink-0 w-20 text-right">{formatBytes(it.bytes, locale)}</span>
+    </li>
   )
 }
