@@ -194,6 +194,7 @@ export const ptBR: Messages = {
     analyzedAt: 'Analisado {time}',
     refresh: 'Analisar de novo',
     analyzing: 'Procurando o que limpar…',
+    refreshing: 'Atualizando…',
     analyzingHint: 'Perguntando ao Docker, Homebrew, Xcode, às suas ferramentas de desenvolvimento e ao macOS o que pode ser liberado, e procurando projetos esquecidos. Nada é alterado.',
     loadError: 'Não foi possível analisar seu Mac',
     allClean: 'Nada a recomendar agora. Seu Mac parece organizado ✨',

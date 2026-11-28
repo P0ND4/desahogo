@@ -1,9 +1,8 @@
 import {describe, expect, it} from 'vitest'
-import type {Recommendation} from '../../../src/shared/lib/types'
+import type {Recommendation, RecommendationResult} from '../../../src/shared/lib/types'
 import {
   TIME_MACHINE_ID, canApply, groupItems, groupRecommendations, initialSelection, isSelectable, parseSnapshotDate,
-  selectedBytes, selectedCommands, toggleAll, togglePath,
-} from '../../../src/shared/lib/recommendations'
+  selectedBytes, selectedCommands, toggleAll, togglePath, afterApply, mergeSelection} from '../../../src/shared/lib/recommendations'
 
 const rec = (over: Partial<Recommendation>): Recommendation => ({
   id: 'x', kind: 'command', bytes: 0, items: [], commands: [], permanent: false, needsAdmin: false,
@@ -114,5 +113,57 @@ describe('groupItems', () => {
   })
   it('puts ungrouped items in one unnamed group', () => {
     expect(groupItems([item('/x'), item('/y')])).toEqual([{group: '', bytes: 2, items: [item('/x'), item('/y')]}])
+  })
+})
+
+describe('afterApply', () => {
+  const item = (path: string, bytes: number) => ({path, name: path, bytes, modifiedMs: 0})
+  const rec = (id: string, over: Partial<Recommendation> = {}): Recommendation => ({
+    id, kind: 'trash', bytes: 0, items: [], commands: [], selectable: true,
+    permanent: false, needsAdmin: false, available: true, actionable: true, reason: '', detail: '', snapshots: [], purgeableBytes: 0, ...over,
+  })
+  const result = (failures: {path: string; reason: string}[] = []): RecommendationResult =>
+    ({freedBytes: 0, items: 0, failures, ran: [], usedAdmin: false})
+
+  it('removes the moved items and updates the sizes without a new analysis', () => {
+    const downloads = rec('old_downloads', {bytes: 600, items: [item('/a', 100), item('/b', 200), item('/c', 300)]})
+    const docker = rec('docker_prune', {kind: 'command', bytes: 1000, selectable: false, commands: ['docker system prune -f']})
+    const report = {recommendations: [downloads, docker], totalBytes: 1600, analyzedAtMs: 1}
+    const next = afterApply(report, downloads, ['/a', '/b'], result([{path: '/b', reason: 'in use'}]))
+    const d = next.recommendations.find(r => r.id === 'old_downloads')!
+    expect(d.items.map(i => i.path)).toEqual(['/b', '/c'])
+    expect(d.bytes).toBe(500)
+    expect(next.totalBytes).toBe(1500)
+    expect(next.recommendations.find(r => r.id === 'docker_prune')).toBe(docker)
+  })
+
+  it('drops a recommendation once nothing is left in it', () => {
+    const r = rec('pip', {bytes: 50, items: [item('/p', 50)]})
+    const next = afterApply({recommendations: [r], totalBytes: 50, analyzedAtMs: 1}, r, ['/p'], result())
+    expect(next.recommendations).toEqual([])
+    expect(next.totalBytes).toBe(0)
+  })
+
+  it('drops a command recommendation that ran without failures and keeps it when it failed', () => {
+    const docker = rec('docker_prune', {kind: 'command', bytes: 1000, selectable: false})
+    const report = {recommendations: [docker], totalBytes: 1000, analyzedAtMs: 1}
+    expect(afterApply(report, docker, [], result()).recommendations).toEqual([])
+    expect(afterApply(report, docker, [], result([{path: 'docker', reason: 'not running'}])).recommendations).toEqual([docker])
+  })
+})
+
+describe('mergeSelection', () => {
+  const item = (path: string) => ({path, name: path, bytes: 1, modifiedMs: 0})
+  const rec = (id: string, items: ReturnType<typeof item>[]): Recommendation => ({
+    id, kind: 'trash', bytes: items.length, items, commands: [], selectable: true,
+    permanent: false, needsAdmin: false, available: true, actionable: true, reason: '', detail: '', snapshots: [], purgeableBytes: 0,
+  })
+
+  it('keeps what the user deselected for items that are still there and defaults new ones', () => {
+    const before = {a: new Set(['/x'])} // the user unticked /y
+    const fresh = [rec('a', [item('/x'), item('/y'), item('/z')]), rec('b', [item('/k')])]
+    const merged = mergeSelection(before, [rec('a', [item('/x'), item('/y')])], fresh)
+    expect([...merged.a].sort()).toEqual(['/x', '/z'])
+    expect([...merged.b]).toEqual(['/k'])
   })
 })

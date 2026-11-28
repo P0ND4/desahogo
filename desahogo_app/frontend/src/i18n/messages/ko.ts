@@ -194,6 +194,7 @@ export const ko: Messages = {
     analyzedAt: '분석: {time}',
     refresh: '다시 분석',
     analyzing: '정리할 항목을 찾는 중…',
+    refreshing: '업데이트 중…',
     analyzingHint: 'Docker, Homebrew, Xcode, 개발자 도구 및 macOS에 확보 가능한 공간을 확인하고 방치된 프로젝트를 찾고 있습니다. 아무것도 변경되지 않습니다.',
     loadError: 'Mac을 분석할 수 없습니다',
     allClean: '지금은 추천할 항목이 없습니다. Mac이 깔끔하네요 ✨',

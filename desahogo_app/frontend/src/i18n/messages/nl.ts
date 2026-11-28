@@ -194,6 +194,7 @@ export const nl: Messages = {
     analyzedAt: 'Geanalyseerd {time}',
     refresh: 'Opnieuw analyseren',
     analyzing: 'Bezig met zoeken naar wat opgeschoond kan worden…',
+    refreshing: 'Bijwerken…',
     analyzingHint: 'Docker, Homebrew, Xcode, je ontwikkeltools en macOS worden gevraagd wat vrijgemaakt kan worden, en er wordt gezocht naar vergeten projecten. Er wordt niets gewijzigd.',
     loadError: 'Kan je Mac niet analyseren',
     allClean: 'Nu niets aan te bevelen. Je Mac ziet er netjes uit ✨',

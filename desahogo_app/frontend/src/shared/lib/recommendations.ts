@@ -1,5 +1,5 @@
 // Pure helpers for the Recommendations section. No React here.
-import type {Recommendation, RecommendationItem} from './types'
+import type {Recommendation, RecommendationItem, RecommendationsReport, RecommendationResult} from './types'
 
 export const TIME_MACHINE_ID = 'time_machine_snapshots'
 
@@ -92,4 +92,63 @@ export function parseSnapshotDate(value: string): Date | null {
   if (!m) return null
   const [, y, mo, d, h, mi, s] = m.map(Number)
   return new Date(y, mo - 1, d, h, mi, s)
+}
+
+/**
+ * Updates the report right after a recommendation ran, without a new analysis:
+ * moved items leave their card (failed ones stay), sizes are recomputed and a
+ * card with nothing left disappears. A command recommendation disappears when
+ * it ran without failures and stays as it was otherwise.
+ */
+export function afterApply(
+  report: RecommendationsReport,
+  applied: Recommendation,
+  appliedPaths: readonly string[],
+  result: RecommendationResult,
+): RecommendationsReport {
+  const failed = new Set(result.failures.map(f => f.path))
+  let freed = 0
+  const recommendations: Recommendation[] = []
+  for (const r of report.recommendations) {
+    if (r.id !== applied.id) {
+      recommendations.push(r)
+      continue
+    }
+    if (!isSelectable(r)) {
+      if (result.failures.length === 0) freed += r.bytes
+      else recommendations.push(r)
+      continue
+    }
+    const moved = new Set(appliedPaths.filter(p => !failed.has(p)))
+    const items = r.items.filter(i => !moved.has(i.path))
+    const bytes = items.reduce((s, i) => s + i.bytes, 0)
+    freed += r.bytes - bytes
+    if (items.length > 0) recommendations.push({...r, items, bytes})
+  }
+  return {...report, recommendations, totalBytes: Math.max(0, report.totalBytes - freed)}
+}
+
+/**
+ * Keeps the user's choices across a background refresh: items still present
+ * keep their selected or unselected state, new items and new recommendations
+ * start with their default selection.
+ */
+export function mergeSelection(
+  previous: Readonly<Record<string, ReadonlySet<string>>>,
+  previousRecs: readonly Recommendation[],
+  fresh: readonly Recommendation[],
+): Record<string, Set<string>> {
+  const known = new Map(previousRecs.map(r => [r.id, new Set(r.items.map(i => i.path))]))
+  const out: Record<string, Set<string>> = {}
+  for (const r of fresh) {
+    const seen = known.get(r.id)
+    const chosen = previous[r.id]
+    if (!seen || !chosen) {
+      out[r.id] = initialSelection(r)
+      continue
+    }
+    const defaults = initialSelection(r)
+    out[r.id] = new Set(r.items.map(i => i.path).filter(p => (seen.has(p) ? chosen.has(p) : defaults.has(p))))
+  }
+  return out
 }
