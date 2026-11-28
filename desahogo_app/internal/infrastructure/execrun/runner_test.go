@@ -133,6 +133,7 @@ func TestSystemToolsResolveToFixedAbsolutePaths(t *testing.T) {
 		"open":      "/usr/bin/open",
 		"sips":      "/usr/bin/sips",
 		"ps":        "/bin/ps",
+		"diskutil":  "/usr/sbin/diskutil",
 	}
 	names := make([]string, 0, len(want))
 	for n := range want {

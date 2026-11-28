@@ -52,6 +52,7 @@ var systemTools = map[string]string{
 	"open":      "/usr/bin/open",
 	"sips":      "/usr/bin/sips",
 	"ps":        "/bin/ps",
+	"diskutil":  "/usr/sbin/diskutil",
 }
 
 // SystemToolPath returns the fixed location of a macOS system tool.
