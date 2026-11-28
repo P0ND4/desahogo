@@ -193,7 +193,7 @@ export const es: Messages = {
       forgotten_projects: {title: 'Proyectos olvidados', description: 'Carpetas de dependencias y compilación de proyectos que no tocas desde hace 90 días: node_modules, .venv, target, bin/obj, build, Pods, .gradle. Vuelven con un npm install o un dotnet build.'},
       simulator_runtimes: {title: 'Runtimes de simuladores de iOS', description: 'Versiones de simulador que Xcode descargó, de 5 a 8 GB cada una. La más reciente de cada plataforma empieza sin seleccionar. Puedes volver a descargarlas desde Xcode.'},
       android_emulators: {title: 'Emuladores e imágenes de Android', description: 'Imágenes del sistema del SDK de Android y tus emuladores. Los emuladores empiezan sin seleccionar porque guardan sus apps y datos.'},
-      ollama_models: {title: 'Modelos de Ollama', description: 'Modelos de IA locales descargados con Ollama. Elige los que ya no usas; `ollama pull` los vuelve a descargar.'},
+      ollama_models: {title: 'Modelos de Ollama', description: 'Modelos de IA locales descargados con Ollama. Elige los que ya no usas; ollama pull los vuelve a descargar.'},
       lmstudio_models: {title: 'Modelos de LM Studio', description: 'Modelos de IA locales descargados con LM Studio. Puedes volver a descargarlos desde la app.'},
       package_caches: {title: 'Cachés de paquetes', description: 'Descargas que guardan pip, Cargo, NuGet y CocoaPods. Se vuelven a descargar la próxima vez que un proyecto las necesite.'},
       conda_clean: {title: 'Cachés de conda', description: 'Paquetes sin uso, archivos comprimidos y cachés de índice de conda. Se conservan los paquetes que usan tus entornos.'},

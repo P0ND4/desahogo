@@ -193,7 +193,7 @@ export const en = {
       forgotten_projects: {title: 'Forgotten projects', description: 'Dependency and build folders of projects you have not touched in 90 days: node_modules, .venv, target, bin/obj, build, Pods, .gradle. An npm install or dotnet build brings them back.'},
       simulator_runtimes: {title: 'iOS simulator runtimes', description: 'Simulator versions Xcode downloaded, 5 to 8 GB each. The newest of each platform starts unselected. You can download them again from Xcode.'},
       android_emulators: {title: 'Android emulators and system images', description: 'System images of the Android SDK and your emulators. Emulators start unselected because they hold their apps and data.'},
-      ollama_models: {title: 'Ollama models', description: 'Local AI models downloaded with Ollama. Pick the ones you no longer use; `ollama pull` downloads them again.'},
+      ollama_models: {title: 'Ollama models', description: 'Local AI models downloaded with Ollama. Pick the ones you no longer use; ollama pull downloads them again.'},
       lmstudio_models: {title: 'LM Studio models', description: 'Local AI models downloaded with LM Studio. You can download them again from the app.'},
       package_caches: {title: 'Package caches', description: 'Downloads cached by pip, Cargo, NuGet and CocoaPods. They are downloaded again the next time a project needs them.'},
       conda_clean: {title: 'conda caches', description: 'Unused packages, tarballs and index caches of conda. Packages your environments use are kept.'},

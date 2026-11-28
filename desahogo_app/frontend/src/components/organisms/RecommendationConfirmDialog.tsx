@@ -1,6 +1,7 @@
 import {useState} from 'react'
 import type {Recommendation} from '../../lib/types'
 import {formatBytes} from '../../lib/format'
+import {isSelectable, selectedBytes, selectedCommands} from '../../lib/recommendations'
 import {useI18n} from '../../i18n/I18nProvider'
 import {Button} from '../atoms/Button'
 import {Checkbox} from '../atoms/Checkbox'
@@ -10,16 +11,19 @@ import {recommendationLook} from './recommendationLook'
 
 interface RecommendationConfirmDialogProps {
   rec: Recommendation
+  /** Selected items, for recommendations that act on a selection. */
+  selected: ReadonlySet<string>
   onConfirm: () => void
   onCancel: () => void
 }
 
 /** Explicit confirmation for permanent actions: shows the exact commands and needs a checkbox. */
-export function RecommendationConfirmDialog({rec, onConfirm, onCancel}: RecommendationConfirmDialogProps) {
+export function RecommendationConfirmDialog({rec, selected, onConfirm, onCancel}: RecommendationConfirmDialogProps) {
   const {t, locale} = useI18n()
   const [understood, setUnderstood] = useState(false)
   const look = recommendationLook(rec.id)
-  const estimate = rec.bytes > 0 ? rec.bytes : rec.purgeableBytes
+  const estimate = isSelectable(rec) ? selectedBytes(rec, selected) : rec.bytes > 0 ? rec.bytes : rec.purgeableBytes
+  const commands = selectedCommands(rec, selected)
 
   return (
     <div className="fixed inset-0 z-40 grid place-items-center bg-black/55 backdrop-blur-md" role="dialog" aria-modal="true"
@@ -54,7 +58,7 @@ export function RecommendationConfirmDialog({rec, onConfirm, onCancel}: Recommen
           </div>
           <pre className="rounded-xl bg-black/40 ring-1 ring-white/5 px-3 py-2.5 text-xs font-mono text-text/90
                           whitespace-pre-wrap break-all select-text max-h-48 overflow-y-auto scrollbar-thin">
-            {rec.commands.map(c => `$ ${c}`).join('\n')}
+            {commands.map(c => `$ ${c}`).join('\n')}
           </pre>
           {rec.needsAdmin && (
             <p className="text-xs text-muted flex items-center gap-1.5"><Icon name="lock" size={13}/>{t('recommendations.needsAdmin')}</p>
@@ -67,7 +71,7 @@ export function RecommendationConfirmDialog({rec, onConfirm, onCancel}: Recommen
 
         <footer className="flex items-center justify-end gap-3 px-7 py-4 border-t border-white/5 bg-white/[0.02]">
           <Button variant="ghost" onClick={onCancel}>{t('recommendations.confirm.cancel')}</Button>
-          <Button variant="danger" icon="trash" disabled={!understood} onClick={onConfirm}>{t('recommendations.confirm.run')}</Button>
+          <Button variant="danger" icon="trash" disabled={!understood || commands.length === 0} onClick={onConfirm}>{t('recommendations.confirm.run')}</Button>
         </footer>
       </div>
     </div>

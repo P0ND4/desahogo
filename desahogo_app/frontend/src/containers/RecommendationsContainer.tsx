@@ -78,7 +78,8 @@ export function RecommendationsContainer({home, notify, describeError, onChanged
       </div>
 
       {confirming && (
-        <RecommendationConfirmDialog rec={confirming} onCancel={r.cancelConfirm} onConfirm={() => void run(confirming)}/>
+        <RecommendationConfirmDialog rec={confirming} selected={r.selected[confirming.id] ?? new Set()}
+                                     onCancel={r.cancelConfirm} onConfirm={() => void run(confirming)}/>
       )}
     </div>
   )
