@@ -286,7 +286,7 @@ func TestDeleteSnapshotsReportsAdminRefusal(t *testing.T) {
 	e := newEnv()
 	e.runner.on("tmutil listlocalsnapshots /", cmdReply{stdout: "com.apple.TimeMachine.2026-11-20-101010.local\n"})
 	e.analyze(t)
-	e.runner.on("tmutil deletelocalsnapshots 2026-11-20-101010", cmdReply{err: errors.New("exit status 1")})
+	e.runner.on("tmutil deletelocalsnapshots 2026-11-20-101010", cmdReply{err: errors.New("exit status 1"), stderr: "Must be run as root."})
 	e.admin.err = errors.New("User canceled.")
 	res, err := e.svc.Apply(context.Background(), string(domain.RecTimeMachine), nil)
 	if err != nil {
@@ -467,5 +467,127 @@ func TestReportTotalAndOrder(t *testing.T) {
 	}
 	if rep.AnalyzedAtMs != testNow.UnixMilli() {
 		t.Fatalf("analyzedAt = %d", rep.AnalyzedAtMs)
+	}
+}
+
+func TestApplyTrashSkipsItemsThatChangedSinceTheAnalysis(t *testing.T) {
+	e := newEnv()
+	d := testHome + "/Downloads"
+	e.fs.file(d+"/kept.dmg", 10, daysAgo(200), daysAgo(200))
+	e.fs.file(d+"/edited.dmg", 20, daysAgo(200), daysAgo(200))
+	e.fs.file(d+"/opened.pdf", 30, daysAgo(200), daysAgo(200))
+	e.fs.file(d+"/gone.zip", 40, daysAgo(200), daysAgo(200))
+	if r := e.analyze(t)[domain.RecOldDownloads]; len(r.Items) != 4 {
+		t.Fatalf("downloads = %+v", r)
+	}
+	e.fs.file(d+"/edited.dmg", 20, testNow, testNow)         // modified after the analysis
+	e.fs.file(d+"/opened.pdf", 30, daysAgo(200), daysAgo(1)) // opened: no longer old
+	delete(e.fs.entries, d+"/gone.zip")                      // removed by the user
+	res, err := e.svc.Apply(context.Background(), string(domain.RecOldDownloads),
+		[]string{d + "/kept.dmg", d + "/edited.dmg", d + "/opened.pdf", d + "/gone.zip"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(e.bin.trashed, []string{d + "/kept.dmg"}) || res.Items != 1 || res.FreedBytes != 10 {
+		t.Fatalf("trashed = %v, res = %+v", e.bin.trashed, res)
+	}
+	reasons := map[string]string{}
+	for _, f := range res.Failures {
+		reasons[f.Path] = f.Reason
+	}
+	want := map[string]string{
+		d + "/edited.dmg": ReasonChangedSinceAnalysis,
+		d + "/opened.pdf": ReasonNoLongerMatches,
+		d + "/gone.zip":   ReasonMissingSinceAnalysis,
+	}
+	if !reflect.DeepEqual(reasons, want) {
+		t.Fatalf("failures = %v, want %v", reasons, want)
+	}
+}
+
+func TestApplyTrashRechecksTheAgeOfLargeOldFilesAndArchives(t *testing.T) {
+	e := newEnv()
+	e.build()
+	movie := testHome + "/Movies/old.mov"
+	archive := testHome + "/Library/Developer/Xcode/Archives/2025/App.xcarchive"
+	e.fs.file(movie, 100, daysAgo(10), daysAgo(10))
+	e.fs.dir(archive, daysAgo(10))
+	// The analysis saw them as old; since then the clock says otherwise.
+	e.svc.last = map[domain.RecommendationID]Recommendation{
+		domain.RecLargeOldFiles: {ID: domain.RecLargeOldFiles, Kind: domain.KindTrash, Available: true, Actionable: true,
+			Items: []RecommendationItem{{Path: movie, Bytes: 100, ModifiedMs: daysAgo(10).UnixMilli()}}},
+		domain.RecXcodeArchives: {ID: domain.RecXcodeArchives, Kind: domain.KindTrash, Available: true, Actionable: true,
+			Items: []RecommendationItem{{Path: archive, Bytes: 100, ModifiedMs: daysAgo(10).UnixMilli()}}},
+	}
+	for id, p := range map[domain.RecommendationID]string{domain.RecLargeOldFiles: movie, domain.RecXcodeArchives: archive} {
+		res, err := e.svc.Apply(context.Background(), string(id), []string{p})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Items != 0 || len(res.Failures) != 1 || res.Failures[0].Reason != ReasonNoLongerMatches {
+			t.Fatalf("%s: res = %+v", id, res)
+		}
+	}
+	if len(e.bin.trashed) != 0 {
+		t.Fatalf("trashed = %v", e.bin.trashed)
+	}
+}
+
+func TestApplyTrashStillMovesUnchangedDeviceSupportFolders(t *testing.T) {
+	e := newEnv()
+	x := testHome + "/Library/Developer/Xcode/iOS DeviceSupport/17.0"
+	e.fs.dir(x, daysAgo(10)).file(x+"/Symbols/a", 2_000, daysAgo(10), daysAgo(10))
+	e.fs.entries[x] = FileMeta{IsDir: true, Modified: daysAgo(10), Accessed: daysAgo(10)}
+	e.analyze(t)
+	res, err := e.svc.Apply(context.Background(), string(domain.RecDeviceSupport), []string{x})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Items != 1 || len(res.Failures) != 0 {
+		t.Fatalf("res = %+v", res)
+	}
+}
+
+func TestDeleteSnapshotsReportsOtherFailuresWithoutAskingForAdmin(t *testing.T) {
+	e := newEnv()
+	e.runner.on("tmutil listlocalsnapshots /", cmdReply{stdout: "com.apple.TimeMachine.2026-11-20-101010.local\ncom.apple.TimeMachine.2026-11-21-090000.local\ncom.apple.TimeMachine.2026-11-22-080000.local\n"})
+	e.analyze(t)
+	e.runner.on("tmutil deletelocalsnapshots 2026-11-20-101010", cmdReply{})
+	e.runner.on("tmutil deletelocalsnapshots 2026-11-21-090000", cmdReply{err: errors.New("exit status 1"), stdout: "Failed to delete local snapshot '2026-11-21-090000'"})
+	e.runner.on("tmutil deletelocalsnapshots 2026-11-22-080000", cmdReply{err: errors.New("exit status 1")})
+	res, err := e.svc.Apply(context.Background(), string(domain.RecTimeMachine), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(e.admin.scripts) != 0 {
+		t.Fatalf("no permission refusal, yet admin was asked: %v", e.admin.scripts)
+	}
+	if res.Items != 1 || res.UsedAdmin || len(res.Failures) != 2 {
+		t.Fatalf("result = %+v", res)
+	}
+	reasons := map[string]string{}
+	for _, f := range res.Failures {
+		reasons[f.Path] = f.Reason
+	}
+	if !strings.Contains(reasons["2026-11-21-090000"], "Failed to delete local snapshot") || reasons["2026-11-22-080000"] == "" {
+		t.Fatalf("failures = %v", reasons)
+	}
+}
+
+func TestDeleteSnapshotsAsksForAdminOnlyForPermissionRefusals(t *testing.T) {
+	e := newEnv()
+	e.runner.on("tmutil listlocalsnapshots /", cmdReply{stdout: "com.apple.TimeMachine.2026-11-20-101010.local\ncom.apple.TimeMachine.2026-11-21-090000.local\n"})
+	e.analyze(t)
+	e.runner.on("tmutil deletelocalsnapshots 2026-11-20-101010", cmdReply{err: errors.New("exit status 1"), stderr: "tmutil: deletelocalsnapshots requires root privileges."})
+	e.runner.on("tmutil deletelocalsnapshots 2026-11-21-090000", cmdReply{err: errors.New("exit status 1"), stderr: "No such snapshot"})
+	res, err := e.svc.Apply(context.Background(), string(domain.RecTimeMachine), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(e.admin.scripts, []string{"/usr/bin/tmutil deletelocalsnapshots 2026-11-20-101010"}) {
+		t.Fatalf("admin scripts = %v", e.admin.scripts)
+	}
+	if res.Items != 1 || !res.UsedAdmin || len(res.Failures) != 1 || res.Failures[0].Path != "2026-11-21-090000" {
+		t.Fatalf("result = %+v", res)
 	}
 }

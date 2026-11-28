@@ -110,6 +110,32 @@ func DeleteSnapshotCommand(date string) (Command, error) {
 	return Command{Name: "tmutil", Args: []string{"deletelocalsnapshots", date}}, nil
 }
 
+// snapshotPermissionMarkers are tmutil messages meaning the user may not delete
+// a snapshot but an administrator could. A Full Disk Access refusal is not one:
+// running as root does not grant it.
+var snapshotPermissionMarkers = []string{
+	"must be run as root",
+	"requires root privileges",
+	"insufficient privileges",
+	"operation not permitted",
+	"permission denied",
+}
+
+// IsSnapshotPermissionRefusal reports whether tmutil output says the delete was
+// refused for lack of privileges, the only case worth an administrator prompt.
+func IsSnapshotPermissionRefusal(output string) bool {
+	o := strings.ToLower(output)
+	if strings.Contains(o, "full disk access") {
+		return false
+	}
+	for _, m := range snapshotPermissionMarkers {
+		if strings.Contains(o, m) {
+			return true
+		}
+	}
+	return false
+}
+
 // AdminDeleteSnapshotsScript is the shell script run with administrator
 // privileges when macOS refuses to delete snapshots as the user. It contains
 // only fixed text and validated dates.

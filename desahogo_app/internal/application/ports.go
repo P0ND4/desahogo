@@ -75,7 +75,9 @@ type DirEntry struct {
 type FileMeta struct {
 	IsDir bool
 	// Size is the allocated size of a file; 0 for folders (use a SizeMeter).
-	Size     int64
+	Size int64
+	// Length is the logical length of a file's content; 0 for folders.
+	Length   int64
 	Modified time.Time
 	// Accessed is the last time the file was opened, as tracked by the file system.
 	Accessed time.Time

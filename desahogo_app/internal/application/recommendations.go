@@ -34,6 +34,13 @@ const (
 	ReasonFailed           = "failed"
 )
 
+// Failure reasons for trash items re-checked right before they move.
+const (
+	ReasonMissingSinceAnalysis = "missing since the analysis"
+	ReasonChangedSinceAnalysis = "changed since the analysis"
+	ReasonNoLongerMatches      = "no longer matches the recommendation"
+)
+
 // RecommendationItem is one file or folder a recommendation affects.
 type RecommendationItem struct {
 	Path       string `json:"path"`
@@ -333,6 +340,10 @@ func (s *RecommendationsService) applyTrash(ctx context.Context, rec Recommendat
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
+		if reason := s.recheck(rec.ID, it); reason != "" {
+			res.Failures = append(res.Failures, CleanFailure{Path: it.Path, Reason: reason})
+			continue
+		}
 		if err := s.deps.Bin.Trash(it.Path); err != nil {
 			res.Failures = append(res.Failures, CleanFailure{Path: it.Path, Reason: err.Error()})
 			continue
@@ -341,6 +352,37 @@ func (s *RecommendationsService) applyTrash(ctx context.Context, rec Recommendat
 		res.Items++
 	}
 	return res, nil
+}
+
+// recheck looks at an item again right before it moves to the Trash. It
+// returns a failure reason when the item is gone, was modified since the
+// analysis, or no longer meets the recommendation's criteria; "" means go.
+func (s *RecommendationsService) recheck(id domain.RecommendationID, it RecommendationItem) string {
+	meta, err := s.deps.FS.Stat(it.Path)
+	if err != nil {
+		return ReasonMissingSinceAnalysis
+	}
+	if meta.Modified.UnixMilli() != it.ModifiedMs {
+		return ReasonChangedSinceAnalysis
+	}
+	now := s.deps.Now()
+	matches := true
+	switch id {
+	case domain.RecOldDownloads:
+		accessed := meta.Accessed
+		if meta.IsDir {
+			accessed = time.Time{} // same rule as the detector
+		}
+		matches = domain.IsStale(meta.Modified, accessed, now, domain.OldDownloadsAge)
+	case domain.RecXcodeArchives:
+		matches = meta.IsDir && now.Sub(meta.Modified) >= domain.OldArchivesAge
+	case domain.RecLargeOldFiles:
+		matches = !meta.IsDir && now.Sub(meta.Modified) >= domain.LargeOldFilesAge
+	}
+	if !matches {
+		return ReasonNoLongerMatches
+	}
+	return ""
 }
 
 func (s *RecommendationsService) applyCommand(ctx context.Context, rec Recommendation) (RecommendationResult, error) {
@@ -357,7 +399,7 @@ func (s *RecommendationsService) applyCommand(ctx context.Context, rec Recommend
 }
 
 // applySnapshots deletes each snapshot as the user, then retries the ones macOS
-// refused in a single administrator prompt.
+// refused for lack of privileges in a single administrator prompt.
 func (s *RecommendationsService) applySnapshots(ctx context.Context, rec Recommendation) (RecommendationResult, error) {
 	cmds := make([]domain.Command, 0, len(rec.Snapshots))
 	for _, d := range rec.Snapshots {
@@ -372,15 +414,24 @@ func (s *RecommendationsService) applySnapshots(ctx context.Context, rec Recomme
 
 	res := RecommendationResult{Failures: []CleanFailure{}, Ran: []string{}}
 	var refused []string
-	refusedReason := map[string]string{}
 	for i, cmd := range cmds {
 		res.Ran = append(res.Ran, cmd.Display())
-		if out, err := s.deps.Runner.Run(ctx, cmd); err != nil {
-			refused = append(refused, rec.Snapshots[i])
-			refusedReason[rec.Snapshots[i]] = firstLine(out.Stderr, err)
+		out, err := s.deps.Runner.Run(ctx, cmd)
+		if err == nil {
+			res.Items++
 			continue
 		}
-		res.Items++
+		// Only a privilege refusal is worth an administrator prompt; anything
+		// else (snapshot already gone, timeout) is reported as is.
+		if ctx.Err() == nil && domain.IsSnapshotPermissionRefusal(out.Stderr+"\n"+out.Stdout) {
+			refused = append(refused, rec.Snapshots[i])
+			continue
+		}
+		msg := out.Stderr
+		if strings.TrimSpace(msg) == "" {
+			msg = out.Stdout
+		}
+		res.Failures = append(res.Failures, CleanFailure{Path: rec.Snapshots[i], Reason: firstLine(msg, err)})
 	}
 	if len(refused) == 0 {
 		return res, nil

@@ -27,7 +27,7 @@ func (LocalFS) ReadDir(path string) ([]application.DirEntry, error) {
 	return out, nil
 }
 
-// Stat returns allocated size, modification and access times.
+// Stat returns allocated size, logical length, modification and access times.
 func (LocalFS) Stat(path string) (application.FileMeta, error) {
 	info, err := os.Lstat(path)
 	if err != nil {
@@ -36,6 +36,7 @@ func (LocalFS) Stat(path string) (application.FileMeta, error) {
 	meta := application.FileMeta{IsDir: info.IsDir(), Modified: info.ModTime(), Accessed: info.ModTime()}
 	if !meta.IsDir {
 		meta.Size = info.Size()
+		meta.Length = info.Size()
 	}
 	if st, ok := info.Sys().(*syscall.Stat_t); ok {
 		meta.Accessed = time.Unix(st.Atimespec.Sec, st.Atimespec.Nsec)

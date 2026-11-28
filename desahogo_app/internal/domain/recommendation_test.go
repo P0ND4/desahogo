@@ -240,3 +240,23 @@ func TestRecommendationKinds(t *testing.T) {
 		t.Fatalf("want 8 ids, got %d", len(AllRecommendationIDs()))
 	}
 }
+
+func TestIsSnapshotPermissionRefusal(t *testing.T) {
+	cases := map[string]bool{
+		"Must be run as root.": true,
+		"tmutil: deletelocalsnapshots requires root privileges.":                        true,
+		"Failed to delete local snapshot '2026-11-20-101010' (Operation not permitted)": true,
+		"Permission denied": true,
+		"Insufficient privileges to delete local snapshots.": true,
+		"": false,
+		"Failed to delete local snapshot '2026-11-20-101010'":                false,
+		"No such snapshot 2026-11-20-101010":                                 false,
+		"tmutil: deletelocalsnapshots requires Full Disk Access privileges.": false,
+		"tmutil exited with status 1":                                        false,
+	}
+	for out, want := range cases {
+		if got := IsSnapshotPermissionRefusal(out); got != want {
+			t.Errorf("IsSnapshotPermissionRefusal(%q) = %v, want %v", out, got, want)
+		}
+	}
+}
