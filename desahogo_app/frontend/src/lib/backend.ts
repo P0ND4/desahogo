@@ -4,13 +4,13 @@ import * as App from '../../wailsjs/go/desktop/App'
 import {EventsOn, WindowToggleMaximise} from '../../wailsjs/runtime/runtime'
 import type {
   AppDetail, CleanPreview, CleanResult, DuplicateProgress, DuplicatesReport, DuplicatesTrashResult, InstalledApp, Overview,
-  RecommendationResult, RecommendationsReport, ScanProgress, ScanResult, UninstallResult,
+  RecommendationResult, RecommendationsReport, ScanProgress, ScanResult, SpaceFolder, UninstallResult,
 } from './types'
 import {parseSection, type SectionId} from './navigation'
 import {
   demoCleanResult, demoDuplicateProgress, demoDuplicates, demoNoDuplicates, demoOverview, demoPreview, demoProgress,
   demoRecommendationBytes, demoRecommendations, demoResult, demoScanStartedAgoMs, demoTrashDuplicates, demoAppDetail,
-  demoAppSizes, demoApps, demoUninstall,
+  demoAppSizes, demoApps, demoUninstall, demoExploreFolder, demoForgetFolder,
 } from './demo'
 
 export interface Backend {
@@ -44,6 +44,8 @@ export interface Backend {
   getAppLeftovers(appPath: string): Promise<AppDetail>
   /** Moves the app and the chosen leftovers to the Trash; the backend only accepts paths it found. */
   uninstallApp(appPath: string, leftovers: string[]): Promise<UninstallResult>
+  /** Read-only: a folder of the last full scan with its largest children (from memory, not the disk). */
+  exploreFolder(path: string): Promise<SpaceFolder>
   /** Localizes native menus. */
   setLanguage(lang: string): Promise<void>
   toggleMaximise(): void
@@ -75,6 +77,7 @@ const wailsBackend: Backend = {
   measureApps: () => App.MeasureApps(),
   getAppLeftovers: path => App.GetAppLeftovers(path),
   uninstallApp: (path, leftovers) => App.UninstallApp(path, leftovers),
+  exploreFolder: path => App.ExploreFolder(path) as Promise<SpaceFolder>,
   setLanguage: lang => App.SetLanguage(lang),
   toggleMaximise: () => WindowToggleMaximise(),
   onScanProgress: cb => EventsOn('scan:progress', cb),
@@ -104,7 +107,7 @@ function createDemoBackend(): Backend {
     cancelScan: async () => {},
     previewQuickClean: async () => (await wait(400), demoPreview),
     runQuickClean: async () => (await wait(900), demoCleanResult),
-    moveToTrash: async () => {},
+    moveToTrash: async path => demoForgetFolder(path),
     emptyTrash: async () => {},
     revealInFinder: async () => {},
     openFullDiskAccessSettings: async () => {},
@@ -152,6 +155,7 @@ function createDemoBackend(): Backend {
       removedApps.add(path)
       return demoUninstall(path, leftovers)
     },
+    exploreFolder: async path => (await wait(120), demoExploreFolder(path)),
     setLanguage: async () => {},
     toggleMaximise: () => {},
     onScanProgress: cb => (listeners.progress.add(cb), () => listeners.progress.delete(cb)),
@@ -212,6 +216,11 @@ export const demoDuplicatesInitial = (() => {
 export const demoUninstallerParam: string | null = inWails
   ? null
   : new URLSearchParams(window.location.search).get('apps')
+
+/** Demo-only deep link for the Space map: `&path=<folder>` opens that folder first. */
+export const demoSpaceMapPath: string | null = inWails
+  ? null
+  : new URLSearchParams(window.location.search).get('path')
 
 export function errorMessage(e: unknown): string {
   if (typeof e === 'string') return e

@@ -4,7 +4,7 @@ import type {
   AppDetail, AppLeftover, InstalledApp, UninstallResult,
   CategoryUsage, CleanPreview, CleanResult, DuplicateFile, DuplicateGroup, DuplicateProgress, DuplicatesReport,
   DuplicatesTrashResult, Item, Overview, Recommendation, RecommendationItem, RecommendationsReport, ScanProgress,
-  ScanResult,
+  ScanResult, SpaceFolder, SpaceItem,
 } from './types'
 
 const HOME = '/Users/you'
@@ -311,4 +311,170 @@ export function demoUninstall(path: string, leftovers: string[]): UninstallResul
   const d = demoAppDetail(path)
   const moved = d.leftovers.filter(l => leftovers.includes(l.path))
   return {appMoved: true, movedBytes: d.app.bytes + moved.reduce((s, l) => s + l.bytes, 0), movedItems: 1 + moved.length, failures: []}
+}
+
+// Space map: a fictitious folder tree explored like the backend's size index.
+
+interface DemoDir {
+  name: string
+  /** Category of the folder when its path alone says it. */
+  cat?: string
+  /** Bytes, file count and category of the files stored directly inside. */
+  own?: [number, number, string]
+  kids: DemoDir[]
+}
+
+const SPACE_MAP_CHILDREN = 80
+const dir = (name: string, cat: string | undefined, kids: DemoDir[], own?: [number, number, string]): DemoDir =>
+  ({name, cat, kids, own: own && [Math.round(own[0] * GB), own[1], own[2]]})
+const leaf = (name: string, gb: number, files: number, cat: string, isCat = true): DemoDir =>
+  dir(name, isCat ? cat : undefined, [], [gb, files, cat])
+
+const helperFolders = Array.from({length: 96}, (_, i) =>
+  leaf(`com.example.helper${String(i + 1).padStart(2, '0')}`, 0.004 + ((i * 37) % 50) / 1000, 3 + (i % 40), 'app_data'))
+
+const demoTree: DemoDir = dir('/', undefined, [
+  dir('Applications', 'apps', [
+    leaf('Xcode.app', 11.2, 140_221, 'apps'), leaf('Final Cut Pro.app', 4.3, 12_010, 'apps'),
+    leaf('Figma.app', 0.6, 410, 'apps'), leaf('Slack.app', 0.5, 380, 'apps'), leaf('Spotify.app', 0.3, 290, 'apps'),
+  ]),
+  dir('System', 'system', [
+    dir('Library', 'system', [
+      leaf('Frameworks', 6.1, 81_200, 'system'), leaf('PrivateFrameworks', 5.2, 64_100, 'system'),
+      leaf('Caches', 1.3, 2_100, 'system'), leaf('Fonts', 0.7, 920, 'system'),
+    ], [0.2, 40, 'system']),
+    leaf('Applications', 2.1, 18_300, 'system'), leaf('iOSSupport', 1.4, 9_800, 'system'),
+  ]),
+  dir('Library', 'system', [
+    dir('Developer', 'developer', [leaf('CommandLineTools', 2.9, 41_200, 'developer'), leaf('PrivateFrameworks', 0.3, 900, 'developer')]),
+    leaf('Application Support', 2.6, 8_100, 'system'), leaf('Caches', 1.1, 3_200, 'caches'),
+    leaf('Audio', 0.9, 412, 'audio'), leaf('Fonts', 0.8, 1_480, 'system'),
+  ]),
+  dir('private', 'system', [
+    dir('var', 'system', [
+      leaf('vm', 3.1, 3, 'system'), leaf('folders', 2.4, 31_000, 'caches'), leaf('log', 0.5, 1_800, 'logs'),
+      leaf('db', 0.4, 2_400, 'system'),
+    ]),
+    leaf('etc', 0.01, 240, 'system'),
+  ]),
+  dir('opt', 'developer', [
+    dir('homebrew', 'developer', [
+      leaf('Cellar', 4.6, 71_000, 'developer'), leaf('Caskroom', 1.1, 120, 'developer'), leaf('lib', 0.2, 3_100, 'developer'),
+    ]),
+  ]),
+  leaf('usr', 1.4, 23_000, 'system'),
+  dir('Users', undefined, [
+    leaf('Shared', 0.2, 310, 'other', false),
+    dir('you', undefined, [
+      dir('Library', 'app_data', [
+        dir('Containers', 'app_data', [
+          dir('com.docker.docker', 'developer', [
+            dir('Data', 'developer', [
+              dir('vms', 'developer', [dir('0', 'developer', [leaf('data', 21.1, 1, 'developer')], [0.02, 6, 'developer'])]),
+              leaf('log', 0.3, 1_190, 'logs'),
+            ]),
+          ]),
+          leaf('com.apple.mail', 2.1, 41_000, 'app_data'), leaf('com.apple.Notes', 0.4, 900, 'app_data'),
+        ]),
+        dir('Developer', 'developer', [
+          dir('Xcode', 'developer', [
+            dir('DerivedData', 'developer', [leaf('Weather-hfkq', 8.7, 48_211, 'developer'), leaf('Storefront-bxzq', 2.2, 15_020, 'developer')]),
+            leaf('iOS DeviceSupport', 3.8, 22_400, 'developer'), leaf('Archives', 1.2, 340, 'developer'),
+          ]),
+          dir('CoreSimulator', 'developer', [leaf('Devices', 6.1, 93_412, 'developer'), leaf('Caches', 0.7, 2_200, 'developer')]),
+        ]),
+        dir('Caches', 'caches', [
+          leaf('com.spotify.client', 3.1, 2_411, 'caches'), leaf('Homebrew', 1.9, 312, 'caches'),
+          leaf('Google', 1.2, 8_122, 'caches'), leaf('com.apple.Safari', 0.6, 1_290, 'caches'),
+        ]),
+        dir('Application Support', 'app_data', [
+          leaf('Slack', 1.6, 4_100, 'app_data'), leaf('Google', 1.4, 3_900, 'app_data'), leaf('Code', 0.9, 6_200, 'app_data'),
+          ...helperFolders,
+        ]),
+        leaf('Mobile Documents', 3.2, 2_900, 'documents', false),
+        leaf('Group Containers', 1.8, 7_700, 'app_data'),
+        leaf('Logs', 0.5, 3_721, 'logs'),
+      ]),
+      dir('Pictures', undefined, [
+        leaf('Photos Library.photoslibrary', 14.6, 31_877, 'photos'), leaf('Iceland', 0.3, 113, 'photos', false),
+      ]),
+      dir('Movies', undefined, [leaf('Footage', 2.8, 37, 'videos', false)], [9.6, 2, 'videos']),
+      dir('code', 'developer', [
+        dir('storefront', undefined, [
+          leaf('node_modules', 1.8, 120_443, 'developer'), leaf('assets', 0.4, 210, 'photos', false), leaf('src', 0.05, 1_900, 'other', false),
+        ], [0.001, 12, 'documents']),
+        dir('landing', undefined, [leaf('node_modules', 0.9, 64_012, 'developer'), leaf('public', 0.1, 80, 'photos', false)]),
+        leaf('storefront-backup', 0.6, 2_100, 'other', false),
+      ]),
+      dir('Downloads', 'downloads', [leaf('old-project', 1.1, 3_411, 'downloads'), leaf('Fonts', 0.08, 64, 'downloads')],
+        [6.2, 23, 'downloads']),
+      dir('Documents', undefined, [leaf('ISOs', 5.8, 1, 'archives', false), leaf('Contracts', 0.05, 31, 'documents', false)],
+        [0.6, 412, 'documents']),
+      leaf('Music', 0.3, 30, 'audio', false),
+      leaf('.Trash', 1.2, 19, 'trash'),
+      leaf('.npm', 0.6, 14_200, 'developer'), leaf('.gradle', 0.8, 9_311, 'developer'),
+    ], [0.01, 9, 'documents']),
+  ]),
+], [0.000_02, 3, 'system'])
+
+const colorOf = (cat: string) => meta.find(m => m.id === cat)?.color ?? '#3C4043'
+const ownBytes = (d: DemoDir) => d.own?.[0] ?? 0
+const ownFiles = (d: DemoDir) => d.own?.[1] ?? 0
+const totalBytes = (d: DemoDir): number => d.kids.reduce((s, k) => s + totalBytes(k), ownBytes(d))
+const totalFiles = (d: DemoDir): number => d.kids.reduce((s, k) => s + totalFiles(k), ownFiles(d))
+
+/** Like the backend: the folder's own category, else the category of what fills it most. */
+function demoCategory(d: DemoDir): string {
+  if (d.cat) return d.cat
+  const big = [...d.kids].sort((a, b) => totalBytes(b) - totalBytes(a))[0]
+  if (!big || ownBytes(d) >= totalBytes(big)) return d.own?.[2] ?? 'other'
+  return demoCategory(big)
+}
+
+function findDemoDir(path: string): {node: DemoDir, parent: DemoDir | null, path: string} {
+  const parts = path.split('/').filter(Boolean)
+  let node = demoTree
+  let parent: DemoDir | null = null
+  for (const part of parts) {
+    const next = node.kids.find(k => k.name === part)
+    if (!next) throw new Error(`folder is not in the space map: ${path}`)
+    parent = node
+    node = next
+  }
+  return {node, parent, path: '/' + parts.join('/')}
+}
+
+/** Demo version of the backend's ExploreFolder. */
+export function demoExploreFolder(path: string): SpaceFolder {
+  const {node, path: p} = findDemoDir(path)
+  const entries: SpaceItem[] = node.kids.map(k => {
+    const kp = p === '/' ? `/${k.name}` : `${p}/${k.name}`
+    const category = demoCategory(k)
+    return {path: kp, name: k.name, kind: 'folder' as const, bytes: totalBytes(k), files: totalFiles(k), items: 1, category,
+      color: colorOf(category)}
+  })
+  if (node.own) {
+    entries.push({path: p, name: '', kind: 'files', bytes: node.own[0], files: node.own[1], items: 1, category: node.own[2],
+      color: colorOf(node.own[2])})
+  }
+  entries.sort((a, b) => b.bytes - a.bytes || a.name.localeCompare(b.name))
+  let children = entries
+  if (entries.length > SPACE_MAP_CHILDREN) {
+    const rest = entries.slice(SPACE_MAP_CHILDREN - 1)
+    children = [...entries.slice(0, SPACE_MAP_CHILDREN - 1), {
+      path: '', name: '', kind: 'other', items: rest.length, category: 'other', color: colorOf('other'),
+      bytes: rest.reduce((s, e) => s + e.bytes, 0), files: rest.reduce((s, e) => s + e.files, 0),
+    }]
+  }
+  return {path: p, name: node.name, bytes: totalBytes(node), files: totalFiles(node), children}
+}
+
+/** Demo Trash for the space map: drops a folder from the fictitious tree. */
+export function demoForgetFolder(path: string): void {
+  try {
+    const {node, parent} = findDemoDir(path)
+    if (parent) parent.kids = parent.kids.filter(k => k !== node)
+  } catch {
+    // Not a folder of the map: nothing to forget.
+  }
 }
