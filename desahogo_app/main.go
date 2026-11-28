@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"log"
 	"os"
@@ -103,7 +104,9 @@ func main() {
 		Bin:       bin,
 	})
 	clean := application.NewQuickCleanService(home, bin, meter)
-	notifier := macos.Notifier{Runner: runner}
+	// Notifications are posted by Desahogo itself; osascript (attributed to
+	// Script Editor, often not allowed to notify) is only a fallback.
+	notifier := desktop.NewNativeNotifier(desktop.WailsNotifications{}, macos.Notifier{Runner: runner})
 	// The same lock as the command line: the two never clean at once.
 	guard := &application.ActivityGuard{Process: oplock.Lock{Path: oplock.DefaultPath(home)}}
 	// The automatic cleanup reads its settings and language from the monitor,
@@ -147,6 +150,7 @@ func main() {
 		Disk:             macos.DiskStats{},
 		Permissions:      macos.Permissions{Home: home},
 		Reveal:           macos.RevealInFinder,
+		OpenURL:          macos.OpenURL,
 		EnableFullScreen: macos.EnableNativeFullScreen,
 		Monitor:          monitor,
 		SetHideOnClose:   macos.SetHideOnClose,
@@ -163,8 +167,11 @@ func main() {
 			Assets: assets,
 		},
 		BackgroundColour: &options.RGBA{R: 19, G: 19, B: 20, A: 255},
-		OnStartup:        app.Startup,
-		OnDomReady:       app.DomReady,
+		OnStartup: func(ctx context.Context) {
+			app.Startup(ctx)
+			notifier.SetContext(ctx)
+		},
+		OnDomReady: app.DomReady,
 		// Closing the window hides the app while it is kept in the menu bar;
 		// SaveSettings changes this at runtime.
 		HideWindowOnClose: monitor.Settings().KeepInMenuBar,

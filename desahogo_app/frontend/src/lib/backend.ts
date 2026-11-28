@@ -72,6 +72,7 @@ export interface Backend {
   saveSettings(s: Settings): Promise<Settings>
   /** Sends a sample low-space notification. */
   testAlert(): Promise<void>
+  openNotificationSettings(): Promise<void>
   /** Next scheduled automatic cleanup, the recorded runs and the safe sources. */
   getAutoCleanStatus(): Promise<AutoCleanStatus>
   /** Runs the automatic cleanup now with the selected sources (Trash only, never permanent actions). */
@@ -124,6 +125,7 @@ const wailsBackend: Backend = {
   getSettings: () => App.GetSettings() as Promise<Settings>,
   saveSettings: s => App.SaveSettings(domain.Settings.createFrom(s)) as Promise<Settings>,
   testAlert: () => App.TestAlert(),
+  openNotificationSettings: () => App.OpenNotificationSettings(),
   getAutoCleanStatus: () => App.GetAutoCleanStatus() as Promise<AutoCleanStatus>,
   runAutoCleanNow: () => App.RunAutoCleanNow() as Promise<AutoCleanRun>,
   onTrayQuickClean: cb => EventsOn('tray:quick-clean', cb),
@@ -250,6 +252,7 @@ function createDemoBackend(): Backend {
       return {...settings}
     },
     testAlert: async () => {},
+    openNotificationSettings: async () => {},
     getAutoCleanStatus: async () => (await wait(150), demoAutoCleanStatus(settings.autoClean, autoRuns)),
     runAutoCleanNow: async () => {
       await wait(1200)

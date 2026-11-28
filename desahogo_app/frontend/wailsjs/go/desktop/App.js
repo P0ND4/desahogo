@@ -74,6 +74,10 @@ export function OpenFullDiskAccessSettings() {
   return window['go']['desktop']['App']['OpenFullDiskAccessSettings']();
 }
 
+export function OpenNotificationSettings() {
+  return window['go']['desktop']['App']['OpenNotificationSettings']();
+}
+
 export function PreviewQuickClean() {
   return window['go']['desktop']['App']['PreviewQuickClean']();
 }
@@ -108,6 +112,10 @@ export function StartMoveToVolume(arg1, arg2) {
 
 export function StartScan() {
   return window['go']['desktop']['App']['StartScan']();
+}
+
+export function Startup(arg1) {
+  return window['go']['desktop']['App']['Startup'](arg1);
 }
 
 export function TestAlert() {
