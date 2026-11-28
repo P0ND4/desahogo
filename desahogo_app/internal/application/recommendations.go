@@ -123,7 +123,10 @@ type RecommendationsDeps struct {
 	Runner CommandRunner
 	Admin  AdminRunner
 	FS     FileSystem
-	Meter  SizeMeter
+	// Files reads project manifests (package.json and the like). Optional:
+	// without it, nothing that depends on a manifest's content is offered.
+	Files FileReader
+	Meter SizeMeter
 	// LargeFiles walks the home folder looking for large old files.
 	LargeFiles Walker
 	Purgeable  PurgeableSpace

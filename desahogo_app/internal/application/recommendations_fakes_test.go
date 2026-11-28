@@ -103,14 +103,40 @@ func (a *fakeAdmin) RunScriptAsAdmin(_ context.Context, script string) error {
 
 // memFS is an in-memory tree. Directories are implied by their children or added explicitly.
 type memFS struct {
-	mu      sync.Mutex
-	entries map[string]FileMeta
-	denied  map[string]bool
-	links   map[string]bool
+	mu       sync.Mutex
+	entries  map[string]FileMeta
+	denied   map[string]bool
+	links    map[string]bool
+	contents map[string]string
 }
 
 func newFS() *memFS {
-	return &memFS{entries: map[string]FileMeta{}, denied: map[string]bool{}, links: map[string]bool{}}
+	return &memFS{entries: map[string]FileMeta{}, denied: map[string]bool{}, links: map[string]bool{},
+		contents: map[string]string{}}
+}
+
+// text adds a file with the given content, untouched for 200 days.
+func (m *memFS) text(p, content string) *memFS {
+	m.file(p, int64(len(content)), daysAgo(200), daysAgo(200))
+	m.contents[p] = content
+	return m
+}
+
+// ReadFile implements FileReader. Files added without content read as empty.
+func (m *memFS) ReadFile(p string, max int64) ([]byte, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	meta, ok := m.entries[p]
+	if !ok || m.denied[p] {
+		return nil, fs.ErrNotExist
+	}
+	if meta.IsDir || m.links[p] {
+		return nil, errors.New("not a regular file")
+	}
+	if int64(len(m.contents[p])) > max {
+		return nil, errors.New("too large")
+	}
+	return []byte(m.contents[p]), nil
 }
 
 // symlink adds a symbolic link at p. Like Lstat, Stat reports it as a non-folder.
@@ -284,6 +310,7 @@ func (e *env) build() *RecommendationsService {
 		Runner:         e.runner,
 		Admin:          e.admin,
 		FS:             e.fs,
+		Files:          e.fs,
 		Meter:          e.fs,
 		LargeFiles:     memWalker{fs: e.fs, skip: []string{testHome + "/Library"}},
 		Purgeable:      e.purge,

@@ -209,8 +209,9 @@ func TestProjectArtifactsMatchTheProjectType(t *testing.T) {
 		project bool
 		want    []string
 	}{
+		// dist can be committed source, and .next/.nuxt need their framework (FrameworkArtifacts).
 		{"node", entries("package.json", "node_modules/", ".next/", "dist/", "build/", "src/"), true,
-			[]string{"node_modules", ".next", ".nuxt", "dist"}},
+			[]string{"node_modules"}},
 		{"python", entries("pyproject.toml", ".venv/", "venv/"), true, []string{".venv", "venv"}},
 		{"requirements", entries("requirements.txt"), true, []string{".venv", "venv"}},
 		{"rust", entries("Cargo.toml", "target/", "build/"), true, []string{"target"}},
@@ -237,6 +238,26 @@ func TestProjectArtifactsMatchTheProjectType(t *testing.T) {
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("%s: candidates = %v, want %v", c.name, got, want)
 			}
+		}
+	}
+}
+
+func TestFrameworkArtifactsNeedTheFrameworkDependency(t *testing.T) {
+	cases := []struct {
+		name, pkg string
+		want      []string
+	}{
+		{"next", `{"dependencies": {"next": "14.2.0", "react": "18"}}`, []string{".next"}},
+		{"nuxt dev", `{"devDependencies": {"nuxt": "^3"}}`, []string{".nuxt"}},
+		{"both", `{"dependencies": {"next": "1"}, "devDependencies": {"nuxt": "1"}}`, []string{".next", ".nuxt"}},
+		{"plain", `{"dependencies": {"react": "18"}, "scripts": {"next": "next build"}}`, nil},
+		{"name only", `{"name": "next"}`, nil},
+		{"invalid", `{"dependencies": `, nil},
+		{"empty", ``, nil},
+	}
+	for _, c := range cases {
+		if got := FrameworkArtifacts([]byte(c.pkg)); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: FrameworkArtifacts = %v, want %v", c.name, got, c.want)
 		}
 	}
 }
