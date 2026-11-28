@@ -219,3 +219,27 @@ export interface UninstallResult {
   movedItems: number
   failures: CleanFailure[]
 }
+
+/** What a tile of the space map stands for. */
+export type SpaceItemKind = 'folder' | 'files' | 'other'
+
+export interface SpaceItem {
+  /** Folder path; the parent folder for 'files'; empty for 'other'. */
+  path: string
+  name: string
+  kind: SpaceItemKind
+  bytes: number
+  files: number
+  /** How many entries an 'other' bucket groups (1 otherwise). */
+  items: number
+  category: CategoryID
+  color: string
+}
+
+export interface SpaceFolder {
+  path: string
+  name: string
+  bytes: number
+  files: number
+  children: SpaceItem[]
+}

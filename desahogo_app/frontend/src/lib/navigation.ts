@@ -11,8 +11,12 @@ export function isSection(value: string | null | undefined): value is SectionId 
   return !!value && (SECTIONS as readonly string[]).includes(value)
 }
 
+/** Short names accepted in `?section=` links. */
+const ALIASES: Readonly<Record<string, SectionId>> = {map: 'spaceMap'}
+
 /** Reads a section id (e.g. from `?section=`), falling back to the overview. */
 export function parseSection(value: string | null | undefined): SectionId {
+  if (value && Object.hasOwn(ALIASES, value)) return ALIASES[value]
   return isSection(value) ? value : DEFAULT_SECTION
 }
 

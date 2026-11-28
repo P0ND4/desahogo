@@ -14,6 +14,9 @@ describe('parseSection', () => {
   it('accepts every known section id', () => {
     for (const id of SECTIONS) expect(parseSection(id)).toBe(id)
   })
+  it('accepts the short alias "map" for the space map', () => {
+    expect(parseSection('map')).toBe('spaceMap')
+  })
   it('defaults to overview when missing or unknown', () => {
     expect(DEFAULT_SECTION).toBe('overview')
     expect(parseSection(null)).toBe('overview')
