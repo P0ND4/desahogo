@@ -48,7 +48,11 @@ categorías y te muestra exactamente qué está ocupando tu espacio.
 - **Rápida y ligera**: analizador concurrente en Go, seguro con enlaces simbólicos, cuenta los enlaces
   duros una sola vez y usa el tamaño real en disco. La app pesa unos 7 MB.
 - **Privada**: sin acceso a internet, sin telemetría, sin cuentas.
-- **Más herramientas**: recomendaciones, mapa de espacio, duplicados, desinstalador y alertas en la barra de menús. [Ver abajo](#herramientas).
+- **Más herramientas**: recomendaciones (incluidos proyectos olvidados y herramientas de desarrollo), mapa de
+  espacio, historial, duplicados, desinstalador, limpieza automática, mover a un disco externo y alertas en
+  la barra de menús. [Ver abajo](#herramientas).
+- **Línea de comandos**: el comando `desahogo` analiza, limpia y recomienda desde la terminal.
+  [Ver abajo](#línea-de-comandos).
 - **Habla tu idioma**: inglés y español, elegido automáticamente según tu macOS y con selector en la app.
   [Añade el tuyo](CONTRIBUTING.md#add-a-language).
 - **Para cualquier pantalla**: pantalla completa nativa (botón verde o ⌃⌘F), doble clic en la barra
@@ -61,19 +65,22 @@ categorías y te muestra exactamente qué está ocupando tu espacio.
 
 ## Herramientas
 
-Además del análisis, Desahogo tiene una barra lateral con seis herramientas (⌘1–⌘6):
+Además del resumen, Desahogo tiene una barra lateral con seis secciones más (⌘1–⌘7):
 
 | Herramienta | Qué hace |
 | --- | --- |
-| **Recomendaciones** | Te dice *qué hacer* y lo hace con un clic usando el comando oficial de cada herramienta: `docker system prune`, `brew cleanup`, `xcrun simctl delete unavailable`, soporte de dispositivos y archivos antiguos de Xcode, Descargas que no abres desde hace 90 días y archivos grandes sin tocar desde hace 6 meses. También muestra las **instantáneas locales de Time Machine** y el espacio purgable que Finder no enseña. |
+| **Recomendaciones** | Te dice *qué hacer* y lo hace con un clic usando el comando oficial de cada herramienta: `docker system prune`, `brew cleanup`, `xcrun simctl delete unavailable`, soporte de dispositivos y archivos antiguos de Xcode, Descargas que no abres desde hace 90 días y archivos grandes sin tocar desde hace 6 meses. También muestra las **instantáneas locales de Time Machine** y el espacio purgable que Finder no enseña. Consulta [qué detecta para desarrolladores](#recomendaciones-para-desarrolladores). |
 | **Mapa de espacio** | Un treemap interactivo de todo el disco. Haz clic en una carpeta para abrirla, vuelve con las migas de pan y muestra o manda a la Papelera cualquier carpeta. |
+| **Historial** | Cada análisis guarda un pequeño resumen y el espacio libre se mide a lo largo del tiempo. Muestra un gráfico de tu espacio libre (7 días, 30 días, 90 días o todo) y *qué creció* entre dos análisis, por carpeta y por categoría: "Docker +3,2 GB esta semana". |
 | **Duplicados** | Encuentra archivos idénticos por tamaño y después por hash. Siempre conserva al menos una copia, marca los clones de APFS (que liberan menos espacio) y te deja elegir qué copias van a la Papelera. |
 | **Desinstalar apps** | Elimina una app junto con sus restos en `~/Library` (Application Support, Caches, Preferences, Containers…), buscados por coincidencia exacta del identificador o del nombre. |
 | **Barra de menús y alertas** | El espacio libre siempre visible en la barra de menús, acciones rápidas y una notificación cuando bajas del umbral (10 GB por defecto). |
-| **Ajustes** | Umbral de aviso, opciones de la barra de menús, seguir abierto al cerrar la ventana e idioma. |
+| **Limpieza automática** | En Ajustes, elige qué fuentes seguras limpiar cada día, semana o mes: cachés de apps, registros, DerivedData de Xcode, cachés del simulador, npm y Gradle, cachés de paquetes, cachés de Slack/Discord/Spotify, archivos de soporte de dispositivos y dependencias de proyectos olvidados. Todo va a la **Papelera**, nunca ejecuta acciones permanentes y una notificación te dice cuánto liberó ("Desahogo liberó 3,2 GB"). |
+| **Mover a un disco externo** | Para archivos grandes que quieres conservar (vídeos, ISOs, copias del iPhone): elige un disco conectado desde el Resumen o el Mapa de espacio. Cada archivo se copia, se vuelve a leer y se comprueba con SHA-256; el original va a la Papelera solo después de verificar su copia. |
+| **Ajustes** | Umbral de aviso, opciones de la barra de menús, seguir abierto al cerrar la ventana, idioma y limpieza automática. |
 
 **La seguridad primero:** los archivos siempre van a la Papelera. Las acciones que borran de forma
-permanente (Docker, Homebrew, simuladores, instantáneas) aparecen como *Permanente*, muestran el comando
+permanente (Docker, Homebrew, simuladores, instantáneas, modelos de Ollama) aparecen como *Permanente*, muestran el comando
 exacto que se ejecutará y piden una confirmación explícita. Los comandos salen de una lista cerrada; la
 interfaz solo envía un identificador.
 
@@ -83,7 +90,28 @@ interfaz solo envía un identificador.
 <br/>
 <img src="desahogo_docs/screenshots/duplicates.png" alt="Duplicados" width="440"/>
 <img src="desahogo_docs/screenshots/uninstaller.png" alt="Desinstalar apps" width="440"/>
+<br/>
+<img src="desahogo_docs/screenshots/history-es.png" alt="Historial" width="440"/>
+<img src="desahogo_docs/screenshots/move.png" alt="Mover a un disco externo" width="440"/>
+<br/>
+<img src="desahogo_docs/screenshots/settings.png" alt="Ajustes con la limpieza automática" width="440"/>
 </div>
+
+### Recomendaciones para desarrolladores
+
+Las recomendaciones también buscan el espacio que dejan las herramientas de desarrollo:
+
+| Recomendación | Qué encuentra | Cómo limpia |
+| --- | --- | --- |
+| **Proyectos olvidados** | `node_modules`, `.venv`, `target` (Rust), `bin`/`obj` (.NET), `build`, `Pods` y `.gradle` dentro de proyectos que no tocas desde hace más de 90 días | Papelera; `npm install`, `dotnet build` y similares los regeneran |
+| **Runtimes del simulador de iOS** | Versiones del simulador que descargó Xcode (5–8 GB cada una); la más reciente de cada plataforma empieza sin seleccionar | `xcrun simctl runtime delete` (permanente) |
+| **Android** | Emuladores (sin seleccionar por defecto: guardan tus apps y datos) e imágenes del SDK | Papelera |
+| **Modelos de IA** | Modelos de Ollama y LM Studio | `ollama rm` (permanente) o Papelera para LM Studio |
+| **Cachés de paquetes** | Descargas de pip, Cargo, NuGet y CocoaPods | Papelera |
+| **conda** | Caché de paquetes | `conda clean --all` (permanente) |
+| **Cachés de apps** | Cachés de Slack, Discord y Spotify, omitidas mientras la app está abierta | Papelera |
+
+Despliega cualquier tarjeta para ver cada elemento y elegir cuáles limpiar.
 
 ## Qué hace la limpieza rápida
 
@@ -105,6 +133,31 @@ documentos, fotos, proyectos, `node_modules` ni ninguna app instalada.
 Los elementos que están en uso o que macOS protege se omiten, y la app te muestra cuáles fueron.
 **Importante:** el espacio se libera de verdad cuando vacías la Papelera. Desahogo te ofrece hacerlo
 al terminar, con una confirmación aparte.
+
+## Línea de comandos
+
+El comando `desahogo` reutiliza el mismo núcleo en Go que la app:
+
+```bash
+brew install p0nd4/tap/desahogo-cli
+```
+
+```bash
+desahogo scan --top 10           # espacio por categoría y los 10 archivos más grandes
+desahogo free                    # espacio libre del disco de arranque
+desahogo clean --dry-run         # qué movería la limpieza rápida (por defecto)
+desahogo clean --yes             # moverlo a la Papelera
+desahogo recommend               # recomendaciones y cuánto liberaría cada una
+desahogo recommend apply old_downloads --yes   # aplicar una recomendación de Papelera
+desahogo dupes --min-size 50MB   # archivos duplicados en tu carpeta personal (solo lectura)
+desahogo help clean              # opciones y ejemplos de un comando
+```
+
+Todos los comandos son una simulación salvo que pases `--yes`, y `--yes` solo mueve elementos a la
+**Papelera**. Las recomendaciones que ejecutan un comando o borran de forma permanente nunca se ejecutan
+desde la terminal: se muestra su comando exacto para que lo ejecutes desde la app, donde se puede
+confirmar. Añade `--json` para obtener una salida legible por máquinas. Nunca pide confirmación y nunca usa
+la red. Códigos de salida: `0` correcto, `1` error, `2` error de uso.
 
 ## Instalación
 
@@ -165,12 +218,19 @@ Crear un DMG (necesita `brew install create-dmg`):
 scripts/make-dmg.sh v0.0.0-local           # dist/Desahogo.dmg
 ```
 
+Compilar la herramienta de línea de comandos (solo Go y las Xcode Command Line Tools, sin Node ni Wails):
+
+```bash
+cd desahogo_app && go build -o desahogo ./cmd/desahogo   # ./desahogo help
+scripts/make-cli.sh v0.0.0-local           # dist/desahogo-cli-0.0.0-local-macos-universal.tar.gz (desde la raíz)
+```
+
 Ver la interfaz en el navegador con datos de demostración (sin Wails):
 
 ```bash
 cd desahogo_app/frontend && npm install && npm run dev
 # abre http://localhost:5173/?demo=done   (escenas: idle, scanning, done, clean, cleaned)
-# añade &section=recommendations|spaceMap|duplicates|uninstaller|settings para abrir una herramienta
+# añade &section=recommendations|spaceMap|history|duplicates|uninstaller|settings para abrir una herramienta
 ```
 
 ## Tests
@@ -187,30 +247,36 @@ Arquitectura limpia / hexagonal: las reglas de negocio no hacen entrada/salida y
 ```
 desahogo/
 ├── desahogo_app/                 app de escritorio con Wails
-│   ├── main.go                   raíz de composición
+│   ├── main.go                   raíz de composición de la app
+│   ├── cmd/desahogo/             raíz de composición de la línea de comandos
 │   ├── internal/
-│   │   ├── domain/               categorías, clasificador, agregación, reglas de limpieza (puro)
-│   │   ├── application/          casos de uso: Scan, QuickClean, Recommendations, Duplicates, Uninstaller, SpaceMap, Monitor + puertos
+│   │   ├── domain/               categorías, clasificador, reglas de limpieza, recomendaciones, historial y limpieza automática (puro)
+│   │   ├── application/          casos de uso: Scan, QuickClean, Recommendations, Duplicates, Uninstaller, SpaceMap, History, AutoClean, Move, Monitor + puertos
 │   │   ├── infrastructure/
 │   │   │   ├── fswalk/           recorrido concurrente de archivos y medidor de tamaño
 │   │   │   ├── filehash/         hashes de inicio/fin y completos para duplicados
+│   │   │   ├── filecopy/         copia en streaming verificada con SHA-256 para mover a un disco
 │   │   │   ├── execrun/          ejecutor de comandos de una lista cerrada (sin shell)
 │   │   │   ├── appinfo/          datos de las apps (Info.plist, último uso)
 │   │   │   ├── settingsfile/     ajustes en un JSON privado
-│   │   │   └── macos/            Papelera, espacio libre y purgable, acceso total, ventana, barra de menús, notificaciones
-│   │   └── interfaces/desktop/   bindings de Wails, eventos y menús
+│   │   │   ├── historyfile/      historial privado de análisis y espacio libre
+│   │   │   ├── autocleanlog/     registro privado de la limpieza automática
+│   │   │   └── macos/            Papelera, espacio libre y purgable, volúmenes, acceso total, ventana, barra de menús, notificaciones
+│   │   └── interfaces/
+│   │       ├── desktop/          bindings de Wails, eventos y menús
+│   │       └── cli/              comandos, opciones y salida de desahogo
 │   └── frontend/                 React + TypeScript + Tailwind (atomic design, i18n)
 ├── desahogo_docs/                icono y capturas
-├── packaging/homebrew/           plantilla del cask
-├── scripts/                      make-dmg.sh, update-cask.sh, changelog-section.sh
+├── packaging/homebrew/           plantillas del cask y de la fórmula de la CLI
+├── scripts/                      make-dmg.sh, make-cli.sh, update-cask.sh, changelog-section.sh
 └── .github/workflows/            CI y publicación
 ```
 
 ## Publicar una versión
 
 Ver la sección [Releases](CONTRIBUTING.md#releases) de la guía de contribución: se cierra la versión en el
-[CHANGELOG](CHANGELOG.md), se sube un tag y GitHub Actions compila el DMG universal, publica la versión con
-sus notas y actualiza el cask de Homebrew.
+[CHANGELOG](CHANGELOG.md), se sube un tag y GitHub Actions compila el DMG universal y el paquete de la línea de
+comandos, publica la versión con sus notas y actualiza el cask y la fórmula `desahogo-cli` de Homebrew.
 
 ## Changelog
 

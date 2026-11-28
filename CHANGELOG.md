@@ -7,6 +7,43 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Forgotten projects** in Recommendations: `node_modules`, `.venv`, `target` (Rust), `bin`/`obj` (.NET),
+  `build`, `Pods` and `.gradle` inside projects you have not touched in more than 90 days, moved to the
+  Trash and rebuilt with `npm install`, `dotnet build` and friends.
+- **New developer detectors** in Recommendations: iOS simulator runtimes (`xcrun simctl runtime delete`),
+  Android emulators and SDK system images, Ollama (`ollama rm`) and LM Studio models, pip, Cargo, NuGet and
+  CocoaPods caches, conda (`conda clean --all`) and Slack, Discord and Spotify caches (skipped while the app
+  is open). Expand a card to see each item and choose which ones to clean.
+- **History** section: every scan saves a snapshot and free space is sampled over time. See a chart of your
+  free space (7, 30, 90 days or all) and what grew between two scans, by folder and by category.
+- **Automatic cleanup** in Settings: pick which safe sources to clean daily, weekly or monthly. Everything
+  goes to the Trash, it never runs permanent actions, it shows the recent runs and a notification tells you
+  how much it freed.
+- **Move to an external drive** from the Overview and the Space map: every file is copied, read back and
+  verified with SHA-256, and the original goes to the Trash only after its copy is verified. A drive without
+  enough free space, or a FAT32 drive when a file is over 4 GB, is blocked, and formats that lose macOS
+  metadata show a warning.
+- **Command line**: `desahogo`, installed with `brew install p0nd4/tap/desahogo-cli`. Commands: `scan`,
+  `free`, `clean` (`--dry-run` by default, `--yes` to move to the Trash), `recommend` and
+  `recommend apply <id>`, `dupes`, `version` and `help`. `scan`, `free`, `clean`, `recommend` and `dupes`
+  accept `--json`. It never prompts and exits with `0` ok, `1` error or `2` usage error.
+
+### Changed
+
+- The sidebar has a new History section, so the shortcuts now go from ⌘1 to ⌘7.
+- Recommendation cards list their items, with notes and per-item selection where it applies.
+- Releases also publish a universal `desahogo-cli` tarball and update the `desahogo-cli` Homebrew formula.
+
+### Security
+
+- The automatic cleanup can only use an allowlist of Trash-type sources; permanent and command actions are
+  rejected even if they appear in the saved settings.
+- The command line never runs permanent actions: it only moves items to the Trash, and only with `--yes`.
+- Per-item commands (simulator runtimes, Ollama models) validate every identifier before it reaches the
+  allowlisted command runner.
+
 ## [0.3.0] - 2026-11-28
 
 Six new tools: recommendations, Time Machine snapshots, space map, duplicates, uninstaller and menu bar alerts.
