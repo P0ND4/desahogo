@@ -272,11 +272,19 @@ Add it to `internal/domain/category.go` with a name, a description, a color that
 
 ### Add a language
 
-1. Copy `desahogo_app/frontend/src/i18n/messages/en.ts` to `<code>.ts` (for example `pt.ts`), type it as
-   `Messages` and translate every value. Keep the `{placeholders}` untouched.
-2. Register it in `SUPPORTED_LANGUAGES` in `src/i18n/i18n.ts` with its native name (`Português`).
-3. Add the native menu labels to `menuTranslations` in `internal/interfaces/desktop/menu.go`.
-4. Run `npm test`: the catalog test fails if any key is missing, extra or empty.
+1. Copy `desahogo_app/frontend/src/i18n/messages/en.ts` to `<code>.ts`, where `<code>` is a BCP 47 tag
+   (for example `pl.ts`, or `zh-Hant.ts` when the script matters), type it as `Messages` and translate every
+   value. Keep the `{placeholders}` untouched and use Apple's macOS terms for Trash, System Settings, Finder
+   and Full Disk Access.
+2. Register it in `SUPPORTED_LANGUAGES` in `src/i18n/i18n.ts` with its native name (`Polski`), add the code
+   to `LanguageCode`, and extend `matchSystemTag` there if the system tags need a region or script rule.
+3. Add the native labels in Go, each with a test that checks every language has every text:
+   - `menuTranslations` in `internal/interfaces/desktop/menu.go` (Window menu);
+   - `monitorTranslations` in `internal/application/monitor_texts.go` (menu bar item, low-space and
+     automatic cleanup notifications);
+   - `decimalComma` in `internal/domain/format.go` if the language writes `18,4 GB`.
+4. Run `npm test` and `go test ./...`: the catalog tests fail if any key is missing, extra, empty or has
+   different placeholders.
 
 TypeScript also refuses to compile a catalog with missing keys, so you cannot ship a half-translated language.
 
