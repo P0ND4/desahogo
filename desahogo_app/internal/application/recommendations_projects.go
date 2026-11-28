@@ -17,6 +17,8 @@ const (
 	projectWalkMaxDirs = 200_000
 	// projectSourceEntries bounds how many entries of each source folder are dated.
 	projectSourceEntries = 500
+	// projectManifestMax bounds how much of a project manifest is read.
+	projectManifestMax = 1 << 20
 )
 
 // project is a folder with a project marker file, as seen right now.
@@ -44,6 +46,9 @@ func (s *RecommendationsService) inspectProject(dir string, entries []DirEntry) 
 	}
 	candidates := map[string]bool{}
 	for _, c := range domain.ProjectArtifactCandidates(pe) {
+		candidates[c] = true
+	}
+	for _, c := range s.frameworkArtifacts(dir, entries) {
 		candidates[c] = true
 	}
 	var p project
@@ -89,6 +94,24 @@ func (s *RecommendationsService) inspectProject(dir string, entries []DirEntry) 
 		}
 	}
 	return p, true
+}
+
+// frameworkArtifacts returns the framework build folders a Node project uses,
+// read from its package.json.
+func (s *RecommendationsService) frameworkArtifacts(dir string, entries []DirEntry) []string {
+	if s.deps.Files == nil {
+		return nil
+	}
+	for _, e := range entries {
+		if e.Name == "package.json" && !e.IsDir && !e.IsSymlink {
+			b, err := s.deps.Files.ReadFile(filepath.Join(dir, e.Name), projectManifestMax)
+			if err != nil {
+				return nil
+			}
+			return domain.FrameworkArtifacts(b)
+		}
+	}
+	return nil
 }
 
 // isArtifact reports whether a candidate entry really is a regenerable folder

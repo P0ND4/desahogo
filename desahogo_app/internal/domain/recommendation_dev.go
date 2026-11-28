@@ -212,7 +212,9 @@ type projectType struct {
 }
 
 var projectTypes = []projectType{
-	{markers: []string{"package.json"}, artifacts: []string{"node_modules", ".next", ".nuxt", "dist"}},
+	// dist is left out: it can be committed source. .next and .nuxt come from
+	// FrameworkArtifacts, only for projects that use the framework.
+	{markers: []string{"package.json"}, artifacts: []string{"node_modules"}},
 	{markers: []string{"pyproject.toml", "requirements.txt", "setup.py"}, artifacts: []string{".venv", "venv"}},
 	{markers: []string{"Cargo.toml", "pom.xml"}, artifacts: []string{"target"}},
 	{suffixes: []string{".csproj", ".sln", ".fsproj", ".vbproj"}, artifacts: []string{"bin", "obj"}},
@@ -264,6 +266,31 @@ func ProjectArtifactCandidates(entries []ProjectEntry) []string {
 				out = append(out, pt.artifacts...)
 				break
 			}
+		}
+	}
+	return out
+}
+
+// frameworkArtifacts are the build folders of Node frameworks, by package.
+var frameworkArtifacts = []struct{ pkg, dir string }{{"next", ".next"}, {"nuxt", ".nuxt"}}
+
+// FrameworkArtifacts returns the framework build folders (.next, .nuxt) a
+// Node project regenerates, given its package.json: only those whose framework
+// is in its dependencies or devDependencies.
+func FrameworkArtifacts(packageJSON []byte) []string {
+	var doc struct {
+		Dependencies    map[string]json.RawMessage `json:"dependencies"`
+		DevDependencies map[string]json.RawMessage `json:"devDependencies"`
+	}
+	if json.Unmarshal(packageJSON, &doc) != nil {
+		return nil
+	}
+	var out []string
+	for _, f := range frameworkArtifacts {
+		_, dep := doc.Dependencies[f.pkg]
+		_, dev := doc.DevDependencies[f.pkg]
+		if dep || dev {
+			out = append(out, f.dir)
 		}
 	}
 	return out

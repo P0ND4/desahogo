@@ -55,6 +55,7 @@ func run() int {
 		Runner:     runner,
 		Admin:      macos.AdminRunner{},
 		FS:         macos.LocalFS{},
+		Files:      macos.LocalFS{},
 		Meter:      meter,
 		LargeFiles: homeWalker,
 		Purgeable:  macos.Purgeable{},

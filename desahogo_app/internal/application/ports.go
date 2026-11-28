@@ -89,6 +89,13 @@ type FileSystem interface {
 	Stat(path string) (FileMeta, error)
 }
 
+// FileReader reads small files, such as a project's package.json. It never
+// follows symlinks and never modifies anything.
+type FileReader interface {
+	// ReadFile returns the content of a regular file of at most max bytes.
+	ReadFile(path string, max int64) ([]byte, error)
+}
+
 // PurgeableSpace reports space macOS can free on demand on the volume holding
 // path (local snapshots, iCloud caches and other purgeable data).
 type PurgeableSpace interface {

@@ -3,6 +3,8 @@
 package macos
 
 import (
+	"errors"
+	"io"
 	"os"
 	"syscall"
 	"time"
@@ -45,4 +47,32 @@ func (LocalFS) Stat(path string) (application.FileMeta, error) {
 		}
 	}
 	return meta, nil
+}
+
+// ReadFile returns the content of a regular file of at most max bytes. It
+// never follows a symlink.
+func (LocalFS) ReadFile(path string, max int64) ([]byte, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("not a regular file")
+	}
+	if info.Size() > max {
+		return nil, errors.New("file too large")
+	}
+	b, err := io.ReadAll(io.LimitReader(f, max+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(b)) > max {
+		return nil, errors.New("file too large")
+	}
+	return b, nil
 }
