@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/ports"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/recommendation"
 )
 
 // maxPlist caps how much of an Info.plist is read.
@@ -23,27 +23,27 @@ const maxPlist = 4 << 20
 // BundleReader implements application.BundleReader. XML plists are parsed
 // directly; binary ones are converted to XML with plutil (which only reads).
 type BundleReader struct {
-	Runner application.CommandRunner
+	Runner ports.CommandRunner
 }
 
-var _ application.BundleReader = BundleReader{}
+var _ ports.BundleReader = BundleReader{}
 
 // ReadBundle reads <app>/Contents/Info.plist.
-func (r BundleReader) ReadBundle(ctx context.Context, appPath string) (application.BundleInfo, error) {
+func (r BundleReader) ReadBundle(ctx context.Context, appPath string) (ports.BundleInfo, error) {
 	path := filepath.Join(appPath, "Contents", "Info.plist")
 	f, err := os.Open(path)
 	if err != nil {
-		return application.BundleInfo{}, err
+		return ports.BundleInfo{}, err
 	}
 	data, err := io.ReadAll(io.LimitReader(f, maxPlist))
 	_ = f.Close()
 	if err != nil {
-		return application.BundleInfo{}, err
+		return ports.BundleInfo{}, err
 	}
 	if bytes.HasPrefix(data, []byte("bplist")) {
-		out, err := r.Runner.Run(ctx, domain.Command{Name: "plutil", Args: []string{"-convert", "xml1", "-o", "-", path}})
+		out, err := r.Runner.Run(ctx, recommendation.Command{Name: "plutil", Args: []string{"-convert", "xml1", "-o", "-", path}})
 		if err != nil {
-			return application.BundleInfo{}, err
+			return ports.BundleInfo{}, err
 		}
 		data = []byte(out.Stdout)
 	}
@@ -51,17 +51,17 @@ func (r BundleReader) ReadBundle(ctx context.Context, appPath string) (applicati
 }
 
 // ParseInfo extracts the bundle ID, names and version from an XML plist.
-func ParseInfo(data []byte) (application.BundleInfo, error) {
+func ParseInfo(data []byte) (ports.BundleInfo, error) {
 	d := xml.NewDecoder(bytes.NewReader(data))
 	if err := enterTopDict(d); err != nil {
-		return application.BundleInfo{}, err
+		return ports.BundleInfo{}, err
 	}
-	var info application.BundleInfo
+	var info ports.BundleInfo
 	key := ""
 	for {
 		tok, err := d.Token()
 		if err != nil {
-			return application.BundleInfo{}, err
+			return ports.BundleInfo{}, err
 		}
 		switch t := tok.(type) {
 		case xml.EndElement: // end of the top-level dict
@@ -72,19 +72,19 @@ func ParseInfo(data []byte) (application.BundleInfo, error) {
 		case xml.StartElement:
 			if t.Name.Local == "key" {
 				if err := d.DecodeElement(&key, &t); err != nil {
-					return application.BundleInfo{}, err
+					return ports.BundleInfo{}, err
 				}
 				continue
 			}
 			if t.Name.Local != "string" {
 				if err := d.Skip(); err != nil {
-					return application.BundleInfo{}, err
+					return ports.BundleInfo{}, err
 				}
 				continue
 			}
 			var v string
 			if err := d.DecodeElement(&v, &t); err != nil {
-				return application.BundleInfo{}, err
+				return ports.BundleInfo{}, err
 			}
 			switch key {
 			case "CFBundleIdentifier":
@@ -123,16 +123,16 @@ func enterTopDict(d *xml.Decoder) error {
 
 // Processes implements application.ProcessLister with ps(1).
 type Processes struct {
-	Runner application.CommandRunner
+	Runner ports.CommandRunner
 }
 
-var _ application.ProcessLister = Processes{}
+var _ ports.ProcessLister = Processes{}
 
 // Executables lists the executable path of every running process.
 func (p Processes) Executables(ctx context.Context) ([]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	out, err := p.Runner.Run(ctx, domain.Command{Name: "ps", Args: []string{"-axww", "-o", "comm="}})
+	out, err := p.Runner.Run(ctx, recommendation.Command{Name: "ps", Args: []string{"-axww", "-o", "comm="}})
 	if err != nil {
 		return nil, err
 	}
@@ -151,10 +151,10 @@ func parseExecutables(out string) []string {
 
 // Spotlight implements application.AppUsage with mdls(1).
 type Spotlight struct {
-	Runner application.CommandRunner
+	Runner ports.CommandRunner
 }
 
-var _ application.AppUsage = Spotlight{}
+var _ ports.AppUsage = Spotlight{}
 
 // LastUsed asks Spotlight for kMDItemLastUsedDate of every app in one call.
 // Any failure just means the dates are unknown.
@@ -165,7 +165,7 @@ func (s Spotlight) LastUsed(ctx context.Context, appPaths []string) map[string]t
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	args := append([]string{"-raw", "-name", "kMDItemLastUsedDate"}, appPaths...)
-	out, err := s.Runner.Run(ctx, domain.Command{Name: "mdls", Args: args})
+	out, err := s.Runner.Run(ctx, recommendation.Command{Name: "mdls", Args: args})
 	if err != nil {
 		return map[string]time.Time{}
 	}

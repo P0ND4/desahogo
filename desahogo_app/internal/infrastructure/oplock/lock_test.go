@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/autoclean"
 )
 
-var _ application.ProcessLock = Lock{}
+var _ autoclean.ProcessLock = Lock{}
 
 func TestOnlyOneLockerHoldsTheLock(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "Application Support", "Desahogo", "operation.lock")
@@ -19,7 +19,7 @@ func TestOnlyOneLockerHoldsTheLock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := cli.TryLock(); !errors.Is(err, application.ErrOperationBusy) {
+	if _, err := cli.TryLock(); !errors.Is(err, autoclean.ErrOperationBusy) {
 		t.Fatalf("second TryLock = %v, want ErrOperationBusy", err)
 	}
 	release()

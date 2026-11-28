@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/autoclean"
 )
 
 func newStore(t *testing.T) Store {
@@ -29,11 +29,11 @@ func TestLoadMissingOrCorruptFileIsEmpty(t *testing.T) {
 
 func TestSaveRoundTripsPrivatelyAndAtomically(t *testing.T) {
 	s := newStore(t)
-	want := domain.AutoCleanLog{LastRunMs: 5, ArmedAtMs: 3, Runs: []domain.AutoCleanRun{{
-		AtMs: 5, Trigger: domain.TriggerScheduled, FreedBytes: 3_200_000_000, Items: 4, Failures: 1,
-		Sources: []domain.AutoCleanSourceResult{{ID: "user_logs", FreedBytes: 3_200_000_000, Items: 4, Failures: 1}},
+	want := autoclean.AutoCleanLog{LastRunMs: 5, ArmedAtMs: 3, Runs: []autoclean.AutoCleanRun{{
+		AtMs: 5, Trigger: autoclean.TriggerScheduled, FreedBytes: 3_200_000_000, Items: 4, Failures: 1,
+		Sources: []autoclean.AutoCleanSourceResult{{ID: "user_logs", FreedBytes: 3_200_000_000, Items: 4, Failures: 1}},
 	}}}
-	if err := s.Save(domain.AutoCleanLog{}); err != nil {
+	if err := s.Save(autoclean.AutoCleanLog{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(s.Path, 0o644); err != nil {
@@ -63,15 +63,15 @@ func TestSaveRoundTripsPrivatelyAndAtomically(t *testing.T) {
 
 func TestSaveKeepsOnlyTheNewestRuns(t *testing.T) {
 	s := newStore(t)
-	l := domain.AutoCleanLog{}
-	for i := range domain.AutoCleanKeepRuns + 20 {
-		l.Runs = append(l.Runs, domain.AutoCleanRun{AtMs: int64(i)})
+	l := autoclean.AutoCleanLog{}
+	for i := range autoclean.AutoCleanKeepRuns + 20 {
+		l.Runs = append(l.Runs, autoclean.AutoCleanRun{AtMs: int64(i)})
 	}
 	if err := s.Save(l); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := s.Load()
-	if len(got.Runs) != domain.AutoCleanKeepRuns || got.Runs[0].AtMs != 20 {
+	if len(got.Runs) != autoclean.AutoCleanKeepRuns || got.Runs[0].AtMs != 20 {
 		t.Fatalf("kept %d runs, first %d", len(got.Runs), got.Runs[0].AtMs)
 	}
 }
@@ -81,7 +81,7 @@ func TestSaveFailsWhenTheFolderCannotBeCreated(t *testing.T) {
 	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := (Store{Path: filepath.Join(blocker, "autoclean.json")}).Save(domain.AutoCleanLog{}); err == nil {
+	if err := (Store{Path: filepath.Join(blocker, "autoclean.json")}).Save(autoclean.AutoCleanLog{}); err == nil {
 		t.Fatal("Save succeeded under a file")
 	}
 }

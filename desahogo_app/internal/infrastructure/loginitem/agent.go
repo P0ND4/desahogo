@@ -10,7 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/ports"
 )
 
 // Label identifies Desahogo's LaunchAgent; the plist is named after it.
@@ -31,7 +31,7 @@ type Agent struct {
 	Program func() (string, error)
 }
 
-var _ application.LoginItem = Agent{}
+var _ ports.LoginItem = Agent{}
 
 // Path is the plist file of the agent.
 func (a Agent) Path() string { return filepath.Join(a.Dir, Label+".plist") }

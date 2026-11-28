@@ -9,7 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/autoclean"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/clean"
 )
 
 // recordingBin is a fake TrashBin: it records paths and never touches them.
@@ -42,7 +43,7 @@ func (fileSizeMeter) Size(_ context.Context, p string) (int64, error) {
 }
 
 // cleanHome builds a temporary home with quick clean content.
-func cleanHome(t *testing.T) (string, *recordingBin, *application.QuickCleanService) {
+func cleanHome(t *testing.T) (string, *recordingBin, *clean.QuickCleanService) {
 	t.Helper()
 	home := t.TempDir()
 	write := func(rel string, n int) {
@@ -59,7 +60,7 @@ func cleanHome(t *testing.T) (string, *recordingBin, *application.QuickCleanServ
 	write("Library/Logs/app.log", 1000)
 	write(".npm/_cacache/index", 500)
 	bin := &recordingBin{}
-	return home, bin, application.NewQuickCleanService(home, bin, fileSizeMeter{})
+	return home, bin, clean.NewQuickCleanService(home, bin, fileSizeMeter{})
 }
 
 func TestCleanDefaultsToDryRun(t *testing.T) {
@@ -131,7 +132,7 @@ type busyLock struct{ tried int }
 
 func (l *busyLock) TryLock() (func(), error) {
 	l.tried++
-	return nil, application.ErrOperationBusy
+	return nil, autoclean.ErrOperationBusy
 }
 
 // freeLock records whether the lock was held.
@@ -189,7 +190,7 @@ func TestCleanJSON(t *testing.T) {
 	if code != ExitOK || len(bin.trashed) != 0 {
 		t.Fatalf("code=%d trashed=%v", code, bin.trashed)
 	}
-	var preview application.CleanPreview
+	var preview clean.CleanPreview
 	if err := json.Unmarshal([]byte(out), &preview); err != nil {
 		t.Fatalf("invalid JSON: %v\n%s", err, out)
 	}
@@ -198,7 +199,7 @@ func TestCleanJSON(t *testing.T) {
 	}
 
 	code, out, _ = run(t, Deps{Home: home, Clean: svc}, "clean", "--json", "--yes", "--target", "user_logs")
-	var res application.CleanResult
+	var res clean.CleanResult
 	if err := json.Unmarshal([]byte(out), &res); err != nil || code != ExitOK {
 		t.Fatalf("code=%d err=%v out=%s", code, err, out)
 	}

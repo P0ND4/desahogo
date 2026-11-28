@@ -17,7 +17,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/ports"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/filehash"
 )
 
@@ -32,7 +32,7 @@ const bufferSize = 1 << 20
 // Copier implements application.TreeCopier.
 type Copier struct {
 	// Hasher re-reads copies to verify them. Defaults to filehash.Hasher.
-	Hasher application.ContentHasher
+	Hasher ports.ContentHasher
 	// wrap lets tests alter the stream written for a source file.
 	wrap func(w io.Writer, srcPath string) io.Writer
 	// afterMeta lets tests alter a copy's metadata before it is verified.
@@ -41,11 +41,11 @@ type Copier struct {
 	fsType func(dir string) string
 }
 
-var _ application.TreeCopier = Copier{}
+var _ ports.TreeCopier = Copier{}
 
 // Plan measures the regular files of src without modifying anything.
-func (Copier) Plan(ctx context.Context, src string) (application.CopyPlan, error) {
-	var plan application.CopyPlan
+func (Copier) Plan(ctx context.Context, src string) (ports.CopyPlan, error) {
+	var plan ports.CopyPlan
 	root := filepath.Clean(src)
 	fp := newFingerprint()
 	var walk func(p string) error
@@ -116,8 +116,8 @@ func (f *fingerprint) add(root, path string, info os.FileInfo, target string) {
 	f.h.Write([]byte{'\n'})
 }
 
-func (f *fingerprint) sum() application.Digest {
-	var d application.Digest
+func (f *fingerprint) sum() ports.Digest {
+	var d ports.Digest
 	f.h.Sum(d[:0])
 	return d
 }
@@ -134,28 +134,28 @@ type dirMeta struct {
 
 type job struct {
 	ctx       context.Context
-	hasher    application.ContentHasher
+	hasher    ports.ContentHasher
 	wrap      func(io.Writer, string) io.Writer
 	afterMeta func(string)
 	// fsType is the destination's file system; strictMeta is set when it
 	// stores extended attributes natively, so losing one fails the copy.
 	fsType     string
 	strictMeta bool
-	progress   func(application.CopyProgress)
+	progress   func(ports.CopyProgress)
 	created    []string
 	dirs       []dirMeta
 	root       string
 	fp         *fingerprint
-	rep        application.CopyReport
-	p          application.CopyProgress
+	rep        ports.CopyReport
+	p          ports.CopyProgress
 }
 
 // Copy copies src to dst, which must not exist, and verifies every regular
 // file. On any error or cancellation it removes, newest first, only the paths
 // it created; a folder that someone else added files to is left in place.
-func (c Copier) Copy(ctx context.Context, src, dst string, progress func(application.CopyProgress)) (application.CopyReport, error) {
+func (c Copier) Copy(ctx context.Context, src, dst string, progress func(ports.CopyProgress)) (ports.CopyReport, error) {
 	j := &job{ctx: ctx, hasher: c.Hasher, wrap: c.wrap, afterMeta: c.afterMeta, progress: progress,
-		rep: application.CopyReport{Warnings: []application.CleanFailure{}}}
+		rep: ports.CopyReport{Warnings: []ports.CleanFailure{}}}
 	fsType := c.fsType
 	if fsType == nil {
 		fsType = fsTypeOf
@@ -166,12 +166,12 @@ func (c Copier) Copy(ctx context.Context, src, dst string, progress func(applica
 		j.hasher = filehash.Hasher{}
 	}
 	if j.progress == nil {
-		j.progress = func(application.CopyProgress) {}
+		j.progress = func(ports.CopyProgress) {}
 	}
 	j.root, j.fp = filepath.Clean(src), newFingerprint()
 	if err := j.copy(filepath.Clean(src), filepath.Clean(dst)); err != nil {
 		j.cleanup()
-		return application.CopyReport{}, err
+		return ports.CopyReport{}, err
 	}
 	j.restoreDirs()
 	j.rep.Fingerprint = j.fp.sum()
@@ -179,7 +179,7 @@ func (c Copier) Copy(ctx context.Context, src, dst string, progress func(applica
 }
 
 func (j *job) warn(path, reason string) {
-	j.rep.Warnings = append(j.rep.Warnings, application.CleanFailure{Path: path, Reason: reason})
+	j.rep.Warnings = append(j.rep.Warnings, ports.CleanFailure{Path: path, Reason: reason})
 }
 
 func (j *job) copy(src, dst string) error {

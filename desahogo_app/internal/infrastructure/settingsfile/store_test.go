@@ -6,7 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/autoclean"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/settings"
 )
 
 func newStore(t *testing.T) Store {
@@ -15,7 +16,7 @@ func newStore(t *testing.T) Store {
 
 func TestLoadMissingFileReturnsDefaults(t *testing.T) {
 	got, err := newStore(t).Load()
-	if err != nil || !got.Equal(domain.DefaultSettings()) {
+	if err != nil || !got.Equal(settings.DefaultSettings()) {
 		t.Fatalf("Load() = %+v, %v; want defaults", got, err)
 	}
 }
@@ -30,7 +31,7 @@ func TestLoadCorruptFileReturnsDefaults(t *testing.T) {
 			t.Fatal(err)
 		}
 		got, err := s.Load()
-		if err != nil || !got.Equal(domain.DefaultSettings()) {
+		if err != nil || !got.Equal(settings.DefaultSettings()) {
 			t.Fatalf("Load(%q) = %+v, %v; want defaults", body, got, err)
 		}
 	}
@@ -46,8 +47,8 @@ func TestLoadKeepsDefaultsForMissingFieldsAndClamps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := domain.Settings{ThresholdGB: 100, AlertsEnabled: false, ShowInMenuBar: true, KeepInMenuBar: true,
-		AutoClean: domain.DefaultAutoCleanSettings()}
+	want := settings.Settings{ThresholdGB: 100, AlertsEnabled: false, ShowInMenuBar: true, KeepInMenuBar: true,
+		AutoClean: autoclean.DefaultAutoCleanSettings()}
 	if !got.Equal(want) {
 		t.Fatalf("Load() = %+v, want %+v", got, want)
 	}
@@ -55,8 +56,8 @@ func TestLoadKeepsDefaultsForMissingFieldsAndClamps(t *testing.T) {
 
 func TestSaveRoundTripsWithPrivatePermissions(t *testing.T) {
 	s := newStore(t)
-	want := domain.Settings{ThresholdGB: 25, AlertsEnabled: false, ShowInMenuBar: false, KeepInMenuBar: true,
-		AutoClean: domain.DefaultAutoCleanSettings()}
+	want := settings.Settings{ThresholdGB: 25, AlertsEnabled: false, ShowInMenuBar: false, KeepInMenuBar: true,
+		AutoClean: autoclean.DefaultAutoCleanSettings()}
 	if err := s.Save(want); err != nil {
 		t.Fatal(err)
 	}
@@ -82,15 +83,15 @@ func TestSaveRoundTripsWithPrivatePermissions(t *testing.T) {
 
 func TestSaveReplacesAtomicallyWithoutLeftovers(t *testing.T) {
 	s := newStore(t)
-	if err := s.Save(domain.DefaultSettings()); err != nil {
+	if err := s.Save(settings.DefaultSettings()); err != nil {
 		t.Fatal(err)
 	}
 	// An existing world-readable file is replaced by a private one.
 	if err := os.Chmod(s.Path, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	next := domain.Settings{ThresholdGB: 42, AlertsEnabled: true, ShowInMenuBar: true,
-		AutoClean: domain.DefaultAutoCleanSettings()}
+	next := settings.Settings{ThresholdGB: 42, AlertsEnabled: true, ShowInMenuBar: true,
+		AutoClean: autoclean.DefaultAutoCleanSettings()}
 	if err := s.Save(next); err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +117,7 @@ func TestSaveFailsWhenTheDirectoryCannotBeCreated(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := Store{Path: filepath.Join(blocker, "settings.json")}
-	if err := s.Save(domain.DefaultSettings()); err == nil {
+	if err := s.Save(settings.DefaultSettings()); err == nil {
 		t.Fatal("want an error")
 	}
 }
@@ -140,11 +141,11 @@ func TestAutoCleanSourcesDropPermanentAndUnknownIDsOnLoadAndSave(t *testing.T) {
 		t.Fatal(err)
 	}
 	ac := got.AutoClean
-	if !ac.Enabled || ac.Frequency != domain.AutoCleanWeekly || ac.Hour != 23 || len(ac.Sources) != 1 || ac.Sources[0] != "user_logs" {
+	if !ac.Enabled || ac.Frequency != autoclean.AutoCleanWeekly || ac.Hour != 23 || len(ac.Sources) != 1 || ac.Sources[0] != "user_logs" {
 		t.Fatalf("loaded auto clean = %+v", ac)
 	}
 
-	bad := domain.DefaultSettings()
+	bad := settings.DefaultSettings()
 	bad.AutoClean.Sources = []string{"ollama_models", "conda_clean", "simulators_unavailable", "npm_cache"}
 	if err := s.Save(bad); err != nil {
 		t.Fatal(err)
@@ -170,8 +171,8 @@ func TestLoadWithoutAutoCleanKeepsItsDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := s.Load()
-	if !got.Equal(domain.Settings{ThresholdGB: 12, AlertsEnabled: true, ShowInMenuBar: true, KeepInMenuBar: true,
-		AutoClean: domain.DefaultAutoCleanSettings()}) {
+	if !got.Equal(settings.Settings{ThresholdGB: 12, AlertsEnabled: true, ShowInMenuBar: true, KeepInMenuBar: true,
+		AutoClean: autoclean.DefaultAutoCleanSettings()}) {
 		t.Fatalf("Load() = %+v", got)
 	}
 }
@@ -214,7 +215,7 @@ func TestLoadKeepsAnExplicitOffFromVersion2(t *testing.T) {
 
 func TestSaveWritesTheVersionSoAnOffChoiceSurvives(t *testing.T) {
 	s := newStore(t)
-	off := domain.DefaultSettings()
+	off := settings.DefaultSettings()
 	off.KeepInMenuBar = false
 	if err := s.Save(off); err != nil {
 		t.Fatal(err)

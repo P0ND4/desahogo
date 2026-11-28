@@ -6,26 +6,27 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/clean"
+	monitorapp "github.com/P0ND4/desahogo/desahogo_app/internal/application/monitor"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/settings"
 )
 
 type memStore struct {
-	saved  domain.Settings
-	loaded *domain.Settings
+	saved  settings.Settings
+	loaded *settings.Settings
 }
 
-func (m *memStore) Load() (domain.Settings, error) {
+func (m *memStore) Load() (settings.Settings, error) {
 	if m.loaded != nil {
 		return *m.loaded, nil
 	}
-	return domain.DefaultSettings(), nil
+	return settings.DefaultSettings(), nil
 }
-func (m *memStore) Save(s domain.Settings) error { m.saved = s; return nil }
+func (m *memStore) Save(s settings.Settings) error { m.saved = s; return nil }
 
 type stubDisk struct{ free int64 }
 
-func (d stubDisk) Usage(string) (int64, int64, error) { return 500 * domain.BytesPerGB, d.free, nil }
+func (d stubDisk) Usage(string) (int64, int64, error) { return 500 * settings.BytesPerGB, d.free, nil }
 
 type countingNotifier struct {
 	mu  sync.Mutex
@@ -42,11 +43,11 @@ func (c *countingNotifier) Notify(context.Context, string, string) error {
 
 type lastView struct {
 	mu sync.Mutex
-	v  application.StatusView
+	v  monitorapp.StatusView
 	n  int
 }
 
-func (l *lastView) Present(v application.StatusView) {
+func (l *lastView) Present(v monitorapp.StatusView) {
 	l.mu.Lock()
 	l.v = v
 	l.n++
@@ -66,8 +67,8 @@ type settingsFixture struct {
 
 func newSettingsFixture() *settingsFixture {
 	f := &settingsFixture{store: &memStore{}, notifier: &countingNotifier{}, view: &lastView{}}
-	monitor := application.NewMonitorService(application.MonitorDeps{
-		Disk: stubDisk{free: 50 * domain.BytesPerGB}, Notifier: f.notifier, Presenter: f.view, Store: f.store,
+	monitor := monitorapp.NewMonitorService(monitorapp.MonitorDeps{
+		Disk: stubDisk{free: 50 * settings.BytesPerGB}, Notifier: f.notifier, Presenter: f.view, Store: f.store,
 	})
 	f.app = New(Deps{
 		Monitor:        monitor,
@@ -82,10 +83,10 @@ func newSettingsFixture() *settingsFixture {
 func TestGetAndSaveSettings(t *testing.T) {
 	f := newSettingsFixture()
 	got, err := f.app.GetSettings()
-	if err != nil || !got.Equal(domain.DefaultSettings()) {
+	if err != nil || !got.Equal(settings.DefaultSettings()) {
 		t.Fatalf("GetSettings = %+v, %v", got, err)
 	}
-	saved, err := f.app.SaveSettings(domain.Settings{ThresholdGB: 0, AlertsEnabled: true, KeepInMenuBar: true})
+	saved, err := f.app.SaveSettings(settings.Settings{ThresholdGB: 0, AlertsEnabled: true, KeepInMenuBar: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +103,7 @@ func TestSettingsWithoutMonitorFail(t *testing.T) {
 	if _, err := a.GetSettings(); !errors.Is(err, ErrSettingsDisabled) {
 		t.Fatalf("GetSettings err = %v", err)
 	}
-	if _, err := a.SaveSettings(domain.DefaultSettings()); !errors.Is(err, ErrSettingsDisabled) {
+	if _, err := a.SaveSettings(settings.DefaultSettings()); !errors.Is(err, ErrSettingsDisabled) {
 		t.Fatalf("SaveSettings err = %v", err)
 	}
 	if err := a.TestAlert(); !errors.Is(err, ErrSettingsDisabled) {
@@ -149,7 +150,7 @@ func TestSetLanguageLocalizesTheStatusItem(t *testing.T) {
 
 func TestEmptyTrashRefreshesTheStatusItem(t *testing.T) {
 	f := newSettingsFixture()
-	f.app.deps.Clean = application.NewQuickCleanService("/nonexistent-home", noopBin{}, nil)
+	f.app.deps.Clean = clean.NewQuickCleanService("/nonexistent-home", noopBin{}, nil)
 	before := f.view.n
 	_ = f.app.EmptyTrash()
 	if f.view.n != before+1 {

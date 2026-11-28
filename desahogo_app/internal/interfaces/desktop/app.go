@@ -8,8 +8,16 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/autoclean"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/clean"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/duplicates"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/monitor"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/move"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/ports"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/recommendations"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/scan"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/uninstaller"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/category"
 )
 
 // Event names emitted to the frontend.
@@ -24,46 +32,46 @@ var ErrScanRunning = errors.New("a scan is already running")
 
 // Overview is the data the dashboard needs before scanning.
 type Overview struct {
-	DiskTotal         int64             `json:"diskTotal"`
-	DiskFree          int64             `json:"diskFree"`
-	HasFullDiskAccess bool              `json:"hasFullDiskAccess"`
-	Home              string            `json:"home"`
-	Categories        []domain.Category `json:"categories"`
+	DiskTotal         int64               `json:"diskTotal"`
+	DiskFree          int64               `json:"diskFree"`
+	HasFullDiskAccess bool                `json:"hasFullDiskAccess"`
+	Home              string              `json:"home"`
+	Categories        []category.Category `json:"categories"`
 }
 
 // Deps groups the collaborators of App.
 type Deps struct {
 	Home            string
 	Roots           []string
-	Scan            *application.ScanService
-	Clean           *application.QuickCleanService
-	Recommendations *application.RecommendationsService
-	Duplicates      *application.DuplicatesService
-	Uninstaller     *application.UninstallerService
+	Scan            *scan.ScanService
+	Clean           *clean.QuickCleanService
+	Recommendations *recommendations.RecommendationsService
+	Duplicates      *duplicates.DuplicatesService
+	Uninstaller     *uninstaller.UninstallerService
 	// SpaceMap holds the folder size index of the last full scan. Optional.
-	SpaceMap *application.SpaceMapService
+	SpaceMap *scan.SpaceMapService
 	// History records scan snapshots and free space over time. Optional.
-	History     *application.HistoryService
-	Disk        application.DiskStats
-	Permissions application.Permissions
+	History     *scan.HistoryService
+	Disk        ports.DiskStats
+	Permissions ports.Permissions
 	Reveal      func(path string) error
 	// EnableFullScreen makes the window full-screen capable once it exists. Optional.
 	EnableFullScreen func()
 	// Emit sends an event to the frontend. Optional: defaults to the Wails runtime.
 	Emit func(name string, data ...interface{})
 	// Monitor drives the menu bar item, low-space alerts and settings. Optional.
-	Monitor *application.MonitorService
+	Monitor *monitor.MonitorService
 	// SetHideOnClose makes closing the window hide the app instead of quitting. Optional.
 	SetHideOnClose func(hide bool)
 	// AutoClean runs the scheduled Trash-only cleanup. Optional.
-	AutoClean *application.AutoCleanService
+	AutoClean *autoclean.AutoCleanService
 	// Move copies large items to an external drive, verified. Optional.
-	Move *application.MoveService
+	Move *move.MoveService
 	// Guard keeps manual scans and cleanups apart from the automatic cleanup,
 	// and cleanups apart from other Desahogo processes. Optional.
-	Guard *application.ActivityGuard
+	Guard *autoclean.ActivityGuard
 	// LoginItem opens Desahogo hidden in the menu bar at login. Optional.
-	LoginItem application.LoginItem
+	LoginItem ports.LoginItem
 	// Foreground restores the Dock icon before the window is shown, and
 	// Background hides the app to the menu bar without a Dock icon. Optional.
 	Foreground func()
@@ -130,7 +138,7 @@ func (a *App) GetOverview() (Overview, error) {
 		DiskFree:          free,
 		HasFullDiskAccess: a.deps.Permissions.HasFullDiskAccess(),
 		Home:              a.deps.Home,
-		Categories:        domain.AllCategories(),
+		Categories:        category.AllCategories(),
 	}, nil
 }
 
@@ -152,7 +160,7 @@ func (a *App) StartScan() error {
 
 	go func() {
 		defer a.finishScan()
-		res, err := a.deps.Scan.Scan(ctx, a.deps.Roots, func(p application.ScanProgress) {
+		res, err := a.deps.Scan.Scan(ctx, a.deps.Roots, func(p scan.ScanProgress) {
 			runtime.EventsEmit(a.ctx, EventScanProgress, p)
 		})
 		if err != nil {
@@ -187,15 +195,15 @@ func (a *App) finishScan() {
 }
 
 // PreviewQuickClean measures what quick clean would move to the Trash.
-func (a *App) PreviewQuickClean() (application.CleanPreview, error) {
+func (a *App) PreviewQuickClean() (clean.CleanPreview, error) {
 	return a.deps.Clean.Preview(a.ctx)
 }
 
 // RunQuickClean moves the selected targets' contents to the Trash.
-func (a *App) RunQuickClean(targetIDs []string) (application.CleanResult, error) {
+func (a *App) RunQuickClean(targetIDs []string) (clean.CleanResult, error) {
 	end, err := a.deps.Guard.BeginDestructive()
 	if err != nil {
-		return application.CleanResult{}, err
+		return clean.CleanResult{}, err
 	}
 	defer end()
 	defer a.refreshStatus()

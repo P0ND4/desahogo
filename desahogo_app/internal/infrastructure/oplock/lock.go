@@ -9,7 +9,7 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/autoclean"
 )
 
 // DefaultPath is the lock file shared by every Desahogo process of a user.
@@ -23,7 +23,7 @@ type Lock struct {
 	Path string
 }
 
-var _ application.ProcessLock = Lock{}
+var _ autoclean.ProcessLock = Lock{}
 
 // TryLock takes the lock without waiting. It never follows a symlink.
 func (l Lock) TryLock() (func(), error) {
@@ -37,7 +37,7 @@ func (l Lock) TryLock() (func(), error) {
 	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		_ = f.Close()
 		if errors.Is(err, syscall.EWOULDBLOCK) {
-			return nil, application.ErrOperationBusy
+			return nil, autoclean.ErrOperationBusy
 		}
 		return nil, err
 	}

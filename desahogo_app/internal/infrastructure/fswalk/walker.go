@@ -9,7 +9,7 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/ports"
 )
 
 // DefaultSkips are paths that would double count data or leave the startup
@@ -48,7 +48,7 @@ type walkErr struct {
 }
 
 type batch struct {
-	files []application.FileRecord
+	files []ports.FileRecord
 	errs  []walkErr
 }
 
@@ -58,7 +58,7 @@ type inodeKey struct {
 }
 
 // Walk implements application.Walker. emit and onError run on the caller's goroutine.
-func (w *Walker) Walk(ctx context.Context, roots []string, emit func(application.FileRecord), onError func(string, error)) error {
+func (w *Walker) Walk(ctx context.Context, roots []string, emit func(ports.FileRecord), onError func(string, error)) error {
 	q := newQueue()
 	out := make(chan batch, 256)
 	var seen sync.Map // hardlinked inodes already counted
@@ -159,17 +159,17 @@ func (w *Walker) readDir(dir string, seen *sync.Map) (batch, []string) {
 
 // record converts a file into a FileRecord using its allocated size, and
 // returns false for an extra name of an already counted hardlinked inode.
-func record(path string, info fs.FileInfo, seen *sync.Map) (application.FileRecord, bool) {
+func record(path string, info fs.FileInfo, seen *sync.Map) (ports.FileRecord, bool) {
 	size := info.Size()
 	if st, ok := info.Sys().(*syscall.Stat_t); ok {
 		size = st.Blocks * 512
 		if st.Nlink > 1 {
 			if _, dup := seen.LoadOrStore(inodeKey{st.Dev, st.Ino}, struct{}{}); dup {
-				return application.FileRecord{}, false
+				return ports.FileRecord{}, false
 			}
 		}
 	}
-	return application.FileRecord{Path: path, Size: size}, true
+	return ports.FileRecord{Path: path, Size: size}, true
 }
 
 // Meter implements application.SizeMeter on top of a Walker.
@@ -180,7 +180,7 @@ type Meter struct {
 // Size returns the allocated size of a file or folder tree.
 func (m Meter) Size(ctx context.Context, path string) (int64, error) {
 	var total int64
-	err := m.Walker.Walk(ctx, []string{path}, func(r application.FileRecord) { total += r.Size }, func(string, error) {})
+	err := m.Walker.Walk(ctx, []string{path}, func(r ports.FileRecord) { total += r.Size }, func(string, error) {})
 	return total, err
 }
 

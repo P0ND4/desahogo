@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/move"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/volume"
 )
 
 // Move to external drive events emitted to the frontend.
@@ -20,11 +20,11 @@ var (
 	// ErrMoveDisabled is returned when the app was built without the service.
 	ErrMoveDisabled = errors.New("moving to an external drive is not available")
 	// ErrMoveRunning is returned when a move is already running.
-	ErrMoveRunning = application.ErrMoveRunning
+	ErrMoveRunning = move.ErrMoveRunning
 )
 
 // ListExternalVolumes returns the connected drives files can be moved to. Read-only.
-func (a *App) ListExternalVolumes() ([]domain.Volume, error) {
+func (a *App) ListExternalVolumes() ([]volume.Volume, error) {
 	if a.deps.Move == nil {
 		return nil, ErrMoveDisabled
 	}
@@ -54,7 +54,7 @@ func (a *App) StartMoveToVolume(paths []string, volumeMount string) error {
 
 	go func() {
 		defer end()
-		res, err := a.deps.Move.Move(ctx, paths, volumeMount, func(p application.MoveProgress) {
+		res, err := a.deps.Move.Move(ctx, paths, volumeMount, func(p move.MoveProgress) {
 			a.emit(EventMoveProgress, p)
 		})
 		cancelled := ctx.Err() != nil

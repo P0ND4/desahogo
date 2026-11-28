@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	monitorapp "github.com/P0ND4/desahogo/desahogo_app/internal/application/monitor"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/settings"
 )
 
 type fakeLoginItem struct {
@@ -19,12 +19,12 @@ func (f *fakeLoginItem) SetEnabled(on bool) error {
 	return f.err
 }
 
-func newBackgroundFixture(loaded domain.Settings) (*App, *memStore, *fakeLoginItem, *[]string) {
+func newBackgroundFixture(loaded settings.Settings) (*App, *memStore, *fakeLoginItem, *[]string) {
 	store := &memStore{loaded: &loaded}
 	login := &fakeLoginItem{}
 	var steps []string
-	monitor := application.NewMonitorService(application.MonitorDeps{
-		Disk: stubDisk{free: 50 * domain.BytesPerGB}, Notifier: &countingNotifier{}, Presenter: &lastView{}, Store: store,
+	monitor := monitorapp.NewMonitorService(monitorapp.MonitorDeps{
+		Disk: stubDisk{free: 50 * settings.BytesPerGB}, Notifier: &countingNotifier{}, Presenter: &lastView{}, Store: store,
 	})
 	app := New(Deps{
 		Monitor:        monitor,
@@ -39,8 +39,8 @@ func newBackgroundFixture(loaded domain.Settings) (*App, *memStore, *fakeLoginIt
 }
 
 func TestSaveSettingsRegistersAndUnregistersTheLoginItem(t *testing.T) {
-	app, store, login, _ := newBackgroundFixture(domain.DefaultSettings())
-	on := domain.DefaultSettings()
+	app, store, login, _ := newBackgroundFixture(settings.DefaultSettings())
+	on := settings.DefaultSettings()
 	on.OpenAtLogin = true
 	if _, err := app.SaveSettings(on); err != nil {
 		t.Fatal(err)
@@ -64,23 +64,23 @@ func TestSaveSettingsRegistersAndUnregistersTheLoginItem(t *testing.T) {
 }
 
 func TestSaveSettingsKeepsTheOldSettingsWhenTheLoginItemFails(t *testing.T) {
-	app, store, login, _ := newBackgroundFixture(domain.DefaultSettings())
+	app, store, login, _ := newBackgroundFixture(settings.DefaultSettings())
 	login.err = errors.New("read-only LaunchAgents")
-	on := domain.DefaultSettings()
+	on := settings.DefaultSettings()
 	on.OpenAtLogin = true
 	on.ThresholdGB = 40
 	got, err := app.SaveSettings(on)
 	if err == nil {
 		t.Fatal("want the login item error")
 	}
-	if !got.Equal(domain.DefaultSettings()) || !store.saved.Equal(domain.Settings{}) {
+	if !got.Equal(settings.DefaultSettings()) || !store.saved.Equal(settings.Settings{}) {
 		t.Fatalf("returned %+v, store %+v; want nothing saved", got, store.saved)
 	}
 }
 
 func TestStartupRefreshesTheLoginItemPath(t *testing.T) {
 	for _, on := range []bool{true, false} {
-		s := domain.DefaultSettings()
+		s := settings.DefaultSettings()
 		s.OpenAtLogin = on
 		app, _, login, _ := newBackgroundFixture(s)
 		ctx, cancel := context.WithCancel(context.Background())
@@ -93,7 +93,7 @@ func TestStartupRefreshesTheLoginItemPath(t *testing.T) {
 }
 
 func TestShowingTheWindowBringsBackTheDockIconFirst(t *testing.T) {
-	app, _, _, steps := newBackgroundFixture(domain.DefaultSettings())
+	app, _, _, steps := newBackgroundFixture(settings.DefaultSettings())
 	StatusActionHandler(app)(StatusActionOpen)
 	if len(*steps) != 2 || (*steps)[0] != "foreground" || (*steps)[1] != "show" {
 		t.Fatalf("steps = %v, want [foreground show]", *steps)
@@ -101,7 +101,7 @@ func TestShowingTheWindowBringsBackTheDockIconFirst(t *testing.T) {
 }
 
 func TestDomReadyStartsInTheBackgroundOnlyWhenAsked(t *testing.T) {
-	app, _, _, steps := newBackgroundFixture(domain.DefaultSettings())
+	app, _, _, steps := newBackgroundFixture(settings.DefaultSettings())
 	app.DomReady(context.Background())
 	if len(*steps) != 0 {
 		t.Fatalf("steps = %v, want none", *steps)
@@ -114,12 +114,12 @@ func TestDomReadyStartsInTheBackgroundOnlyWhenAsked(t *testing.T) {
 }
 
 func TestStartsInBackground(t *testing.T) {
-	visible := domain.DefaultSettings()
-	noItem := domain.DefaultSettings()
+	visible := settings.DefaultSettings()
+	noItem := settings.DefaultSettings()
 	noItem.KeepInMenuBar, noItem.ShowInMenuBar = false, false
 	cases := []struct {
 		args []string
-		s    domain.Settings
+		s    settings.Settings
 		want bool
 	}{
 		{nil, visible, false},

@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	dupapp "github.com/P0ND4/desahogo/desahogo_app/internal/application/duplicates"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/duplicates"
 )
 
 func init() {
@@ -51,7 +51,7 @@ func runDupes(ctx context.Context, c *cli, args []string) int {
 	if *top < 0 {
 		return c.usageError("dupes", "--top must be 0 or more")
 	}
-	minSize := domain.DuplicateMinBytes
+	minSize := duplicates.DuplicateMinBytes
 	if *minSizeText != "" {
 		n, err := parseSize(*minSizeText)
 		if err != nil {
@@ -61,7 +61,7 @@ func runDupes(ctx context.Context, c *cli, args []string) int {
 	}
 
 	show := c.IsTerminal && !*asJSON
-	rep, err := c.Duplicates(minSize).Scan(ctx, func(p application.DuplicateProgress) {
+	rep, err := c.Duplicates(minSize).Scan(ctx, func(p dupapp.DuplicateProgress) {
 		c.progress(show, fmt.Sprintf("Looking for duplicates… %s files examined", formatCount(p.FilesExamined)))
 	})
 	c.endProgress(show)

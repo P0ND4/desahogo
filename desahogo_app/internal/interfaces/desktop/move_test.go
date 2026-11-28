@@ -9,8 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/move"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/ports"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/volume"
 )
 
 func TestMoveBindingsWithoutServiceFailSafely(t *testing.T) {
@@ -26,41 +27,41 @@ func TestMoveBindingsWithoutServiceFailSafely(t *testing.T) {
 
 type dirFS struct{}
 
-func (dirFS) ReadDir(path string) ([]application.DirEntry, error) {
+func (dirFS) ReadDir(path string) ([]ports.DirEntry, error) {
 	entries, err := os.ReadDir(path)
 	if err != nil {
 		return nil, err
 	}
-	out := []application.DirEntry{}
+	out := []ports.DirEntry{}
 	for _, e := range entries {
-		out = append(out, application.DirEntry{Name: e.Name(), IsDir: e.IsDir()})
+		out = append(out, ports.DirEntry{Name: e.Name(), IsDir: e.IsDir()})
 	}
 	return out, nil
 }
 
-func (dirFS) Stat(path string) (application.FileMeta, error) {
+func (dirFS) Stat(path string) (ports.FileMeta, error) {
 	info, err := os.Lstat(path)
 	if err != nil {
-		return application.FileMeta{}, err
+		return ports.FileMeta{}, err
 	}
-	return application.FileMeta{IsDir: info.IsDir()}, nil
+	return ports.FileMeta{IsDir: info.IsDir()}, nil
 }
 
 type oneVolume struct{ mount string }
 
-func (o oneVolume) Inspect(_ context.Context, mount string) (domain.VolumeInfo, error) {
-	return domain.VolumeInfo{Name: "T7", Mount: mount, FSType: "apfs", Writable: true, Removable: true, Free: 1 << 40}, nil
+func (o oneVolume) Inspect(_ context.Context, mount string) (volume.VolumeInfo, error) {
+	return volume.VolumeInfo{Name: "T7", Mount: mount, FSType: "apfs", Writable: true, Removable: true, Free: 1 << 40}, nil
 }
 
 // blockingCopier copies nothing until its context ends.
 type blockingCopier struct{}
 
-func (blockingCopier) Plan(context.Context, string) (application.CopyPlan, error) {
-	return application.CopyPlan{Bytes: 10, Files: 1}, nil
+func (blockingCopier) Plan(context.Context, string) (ports.CopyPlan, error) {
+	return ports.CopyPlan{Bytes: 10, Files: 1}, nil
 }
-func (blockingCopier) Copy(ctx context.Context, _, _ string, _ func(application.CopyProgress)) (application.CopyReport, error) {
+func (blockingCopier) Copy(ctx context.Context, _, _ string, _ func(ports.CopyProgress)) (ports.CopyReport, error) {
 	<-ctx.Done()
-	return application.CopyReport{}, ctx.Err()
+	return ports.CopyReport{}, ctx.Err()
 }
 
 type neverTrash struct{ calls int }
@@ -92,7 +93,7 @@ func TestMoveListsVolumesRejectsASecondMoveAndCanBeCancelled(t *testing.T) {
 	bin := &neverTrash{}
 	rec := &moveRecorder{done: make(chan struct{})}
 	a := New(Deps{
-		Move: application.NewMoveService(application.MoveDeps{
+		Move: move.NewMoveService(move.MoveDeps{
 			Home: home, VolumesRoot: vols, FS: dirFS{}, Inspector: oneVolume{}, Copier: blockingCopier{}, Bin: bin,
 		}),
 		Emit: rec.emit,

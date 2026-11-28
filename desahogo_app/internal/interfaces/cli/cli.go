@@ -15,7 +15,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/autoclean"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/clean"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/duplicates"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/recommendations"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/scan"
 )
 
 // Exit codes.
@@ -27,24 +31,24 @@ const (
 
 // Scanner runs a full scan.
 type Scanner interface {
-	Scan(ctx context.Context, roots []string, onProgress func(application.ScanProgress)) (application.ScanResult, error)
+	Scan(ctx context.Context, roots []string, onProgress func(scan.ScanProgress)) (scan.ScanResult, error)
 }
 
 // QuickCleaner previews and runs the quick clean (Trash only).
 type QuickCleaner interface {
-	Preview(ctx context.Context) (application.CleanPreview, error)
-	Run(ctx context.Context, targetIDs []string) (application.CleanResult, error)
+	Preview(ctx context.Context) (clean.CleanPreview, error)
+	Run(ctx context.Context, targetIDs []string) (clean.CleanResult, error)
 }
 
 // Recommender analyzes recommendations and applies Trash ones only.
 type Recommender interface {
-	Analyze(ctx context.Context) (application.RecommendationsReport, error)
-	ApplyTrash(ctx context.Context, id string, paths []string) (application.RecommendationResult, error)
+	Analyze(ctx context.Context) (recommendations.RecommendationsReport, error)
+	ApplyTrash(ctx context.Context, id string, paths []string) (recommendations.RecommendationResult, error)
 }
 
 // DuplicateFinder scans for duplicate files (read-only).
 type DuplicateFinder interface {
-	Scan(ctx context.Context, onProgress func(application.DuplicateProgress)) (application.DuplicatesReport, error)
+	Scan(ctx context.Context, onProgress func(duplicates.DuplicateProgress)) (duplicates.DuplicatesReport, error)
 }
 
 // DiskUsage reports the capacity of the volume holding a path.
@@ -69,7 +73,7 @@ type Deps struct {
 	Disk            DiskUsage
 	// Lock is held while items move to the Trash, so the CLI never cleans
 	// while the app does. Optional.
-	Lock application.ProcessLock
+	Lock autoclean.ProcessLock
 }
 
 type command struct {
