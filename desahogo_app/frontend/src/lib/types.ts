@@ -243,3 +243,13 @@ export interface SpaceFolder {
   files: number
   children: SpaceItem[]
 }
+
+/** Menu bar and low-space alert preferences, saved by the backend. */
+export interface Settings {
+  /** Alert threshold in decimal gigabytes, 1–100. */
+  thresholdGB: number
+  alertsEnabled: boolean
+  showInMenuBar: boolean
+  /** Closing the window hides the app instead of quitting it. */
+  keepInMenuBar: boolean
+}

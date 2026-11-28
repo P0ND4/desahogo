@@ -4,9 +4,10 @@ import * as App from '../../wailsjs/go/desktop/App'
 import {EventsOn, WindowToggleMaximise} from '../../wailsjs/runtime/runtime'
 import type {
   AppDetail, CleanPreview, CleanResult, DuplicateProgress, DuplicatesReport, DuplicatesTrashResult, InstalledApp, Overview,
-  RecommendationResult, RecommendationsReport, ScanProgress, ScanResult, SpaceFolder, UninstallResult,
+  RecommendationResult, RecommendationsReport, ScanProgress, ScanResult, Settings, SpaceFolder, UninstallResult,
 } from './types'
 import {parseSection, type SectionId} from './navigation'
+import {DEFAULT_SETTINGS, withSetting} from './settings'
 import {
   demoCleanResult, demoDuplicateProgress, demoDuplicates, demoNoDuplicates, demoOverview, demoPreview, demoProgress,
   demoRecommendationBytes, demoRecommendations, demoResult, demoScanStartedAgoMs, demoTrashDuplicates, demoAppDetail,
@@ -46,7 +47,17 @@ export interface Backend {
   uninstallApp(appPath: string, leftovers: string[]): Promise<UninstallResult>
   /** Read-only: a folder of the last full scan with its largest children (from memory, not the disk). */
   exploreFolder(path: string): Promise<SpaceFolder>
-  /** Localizes native menus. */
+  /** Menu bar and low-space alert settings. */
+  getSettings(): Promise<Settings>
+  /** Saves and applies the settings; returns them as stored (threshold clamped). */
+  saveSettings(s: Settings): Promise<Settings>
+  /** Sends a sample low-space notification. */
+  testAlert(): Promise<void>
+  /** The user picked "Quick clean…" in the menu bar item. */
+  onTrayQuickClean(cb: () => void): () => void
+  /** The user picked "Scan now" in the menu bar item. */
+  onTrayScan(cb: () => void): () => void
+  /** Localizes native menus, the menu bar item and alerts. */
   setLanguage(lang: string): Promise<void>
   toggleMaximise(): void
   onScanProgress(cb: (p: ScanProgress) => void): () => void
@@ -78,6 +89,11 @@ const wailsBackend: Backend = {
   getAppLeftovers: path => App.GetAppLeftovers(path),
   uninstallApp: (path, leftovers) => App.UninstallApp(path, leftovers),
   exploreFolder: path => App.ExploreFolder(path) as Promise<SpaceFolder>,
+  getSettings: () => App.GetSettings(),
+  saveSettings: s => App.SaveSettings(s),
+  testAlert: () => App.TestAlert(),
+  onTrayQuickClean: cb => EventsOn('tray:quick-clean', cb),
+  onTrayScan: cb => EventsOn('tray:scan', cb),
   setLanguage: lang => App.SetLanguage(lang),
   toggleMaximise: () => WindowToggleMaximise(),
   onScanProgress: cb => EventsOn('scan:progress', cb),
@@ -98,6 +114,7 @@ function createDemoBackend(): Backend {
   }
   const on = <T>(set: Set<T>, cb: T) => (set.add(cb), () => void set.delete(cb))
   const removedApps = new Set<string>()
+  let settings: Settings = {...DEFAULT_SETTINGS}
   return {
     getOverview: async () => demoOverview,
     startScan: async () => {
@@ -156,6 +173,14 @@ function createDemoBackend(): Backend {
       return demoUninstall(path, leftovers)
     },
     exploreFolder: async path => (await wait(120), demoExploreFolder(path)),
+    getSettings: async () => ({...settings}),
+    saveSettings: async next => {
+      settings = withSetting(next, 'thresholdGB', next.thresholdGB)
+      return {...settings}
+    },
+    testAlert: async () => {},
+    onTrayQuickClean: () => () => {},
+    onTrayScan: () => () => {},
     setLanguage: async () => {},
     toggleMaximise: () => {},
     onScanProgress: cb => (listeners.progress.add(cb), () => listeners.progress.delete(cb)),
