@@ -183,3 +183,14 @@ func TestLimitedBufferMarksTruncatedOutput(t *testing.T) {
 		t.Fatalf("untruncated output changed: %q", small.String())
 	}
 }
+
+// The fixed locations are read-only for other packages: they can only ask
+// for a path, never change where a system tool is resolved from.
+func TestSystemToolPathIsTheOnlyAccessToFixedLocations(t *testing.T) {
+	if p, ok := SystemToolPath("tmutil"); !ok || p != "/usr/bin/tmutil" {
+		t.Fatalf("SystemToolPath(tmutil) = %q, %v", p, ok)
+	}
+	if p, ok := SystemToolPath("docker"); ok || p != "" {
+		t.Fatalf("docker is not a system tool, got %q, %v", p, ok)
+	}
+}

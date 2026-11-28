@@ -14,7 +14,7 @@ import (
 // location, so the PATH the app inherits can never substitute another binary.
 // Unknown tools produce a command whose Err is set and that never starts.
 func systemCommand(ctx context.Context, name string, args ...string) *exec.Cmd {
-	p, ok := execrun.SystemTools[name]
+	p, ok := execrun.SystemToolPath(name)
 	if !ok {
 		c := exec.CommandContext(ctx, "/nonexistent/"+name)
 		c.Err = fmt.Errorf("%s is not an allowlisted system tool", name)
