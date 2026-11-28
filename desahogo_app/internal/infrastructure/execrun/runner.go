@@ -33,10 +33,11 @@ func SearchPath(home string) []string {
 	}
 }
 
-// SystemTools maps macOS system tools to their fixed, SIP-protected location.
+// systemTools maps macOS system tools to their fixed, SIP-protected location.
 // They are never looked up on the search path, whose user-writable folders
-// (Homebrew) come first and could shadow them.
-var SystemTools = map[string]string{
+// (Homebrew) come first and could shadow them. It is unexported so no other
+// package can change it; use SystemToolPath to read it.
+var systemTools = map[string]string{
 	"osascript": "/usr/bin/osascript",
 	"tmutil":    "/usr/bin/tmutil",
 	"xcrun":     "/usr/bin/xcrun",
@@ -45,6 +46,12 @@ var SystemTools = map[string]string{
 	"open":      "/usr/bin/open",
 	"sips":      "/usr/bin/sips",
 	"ps":        "/bin/ps",
+}
+
+// SystemToolPath returns the fixed location of a macOS system tool.
+func SystemToolPath(name string) (string, bool) {
+	p, ok := systemTools[name]
+	return p, ok
 }
 
 // Runner implements application.CommandRunner.
@@ -61,7 +68,7 @@ func (r Runner) LookPath(name string) (string, error) {
 	if name == "" || strings.ContainsRune(name, '/') {
 		return "", fmt.Errorf("invalid command name %q", name)
 	}
-	if p, ok := SystemTools[name]; ok {
+	if p, ok := systemTools[name]; ok {
 		if isExecutable(p) {
 			return p, nil
 		}
