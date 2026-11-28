@@ -54,6 +54,11 @@ type realTicker struct{ t *time.Ticker }
 func (r realTicker) C() <-chan time.Time { return r.t.C }
 func (r realTicker) Stop()               { r.t.Stop() }
 
+// FreeSampler records free space readings over time. ObserveFree must not block long.
+type FreeSampler interface {
+	ObserveFree(total, free int64)
+}
+
 // MonitorDeps groups the collaborators of MonitorService.
 type MonitorDeps struct {
 	Disk      DiskStats
@@ -65,6 +70,8 @@ type MonitorDeps struct {
 	// RefreshEvery updates the menu bar; CheckEvery evaluates low-space alerts.
 	RefreshEvery time.Duration
 	CheckEvery   time.Duration
+	// Sampler receives every successful check reading. Optional.
+	Sampler FreeSampler
 }
 
 // MonitorService keeps the menu bar item current and alerts when free space
@@ -139,7 +146,9 @@ func (m *MonitorService) Refresh() {
 // Check reads free space, alerts on a new crossing below the threshold and
 // updates the menu bar item.
 func (m *MonitorService) Check(ctx context.Context) {
-	m.read()
+	if total, free, ok := m.read(); ok && m.deps.Sampler != nil {
+		m.deps.Sampler.ObserveFree(total, free)
+	}
 	m.mu.Lock()
 	notify := m.known && m.alarm.Observe(m.free, m.settings)
 	free, lang := m.free, m.lang
@@ -180,15 +189,17 @@ func (m *MonitorService) Run(ctx context.Context) {
 	}
 }
 
-// read stores the latest disk usage; a failed read keeps the previous values.
-func (m *MonitorService) read() {
+// read stores the latest disk usage; a failed read keeps the previous values
+// and reports false.
+func (m *MonitorService) read() (total, free int64, ok bool) {
 	total, free, err := m.deps.Disk.Usage(m.deps.Path)
 	if err != nil {
-		return
+		return 0, 0, false
 	}
 	m.mu.Lock()
 	m.total, m.free, m.known = total, free, true
 	m.mu.Unlock()
+	return total, free, true
 }
 
 func (m *MonitorService) present() {

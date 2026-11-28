@@ -36,6 +36,7 @@ type ScanService struct {
 	topN       int
 	now        func() time.Time
 	spaceMap   *SpaceMapService
+	history    *HistoryService
 }
 
 // NewScanService wires the scan use case.
@@ -50,6 +51,13 @@ func (s *ScanService) WithSpaceMap(m *SpaceMapService) *ScanService {
 	return s
 }
 
+// WithHistory makes every successful scan also record a snapshot in h.
+// It returns s for chaining.
+func (s *ScanService) WithHistory(h *HistoryService) *ScanService {
+	s.history = h
+	return s
+}
+
 // Scan walks the roots, classifying every regular file. onProgress may be nil.
 func (s *ScanService) Scan(ctx context.Context, roots []string, onProgress func(ScanProgress)) (ScanResult, error) {
 	if onProgress == nil {
@@ -59,7 +67,7 @@ func (s *ScanService) Scan(ctx context.Context, roots []string, onProgress func(
 	b := domain.NewBreakdown(s.topN)
 	var p ScanProgress
 	var index *dirIndexBuilder
-	if s.spaceMap != nil {
+	if s.spaceMap != nil || s.history != nil {
 		index = newDirIndexBuilder()
 	}
 
@@ -83,8 +91,16 @@ func (s *ScanService) Scan(ctx context.Context, roots []string, onProgress func(
 		return ScanResult{}, err
 	}
 
+	report := b.Report()
 	if index != nil {
-		s.spaceMap.store(index.finish())
+		root := index.finish()
+		if s.history != nil {
+			// History is best effort: a failed write never fails the scan.
+			_ = s.history.recordScan(ScanResult{Report: report, Errors: p.Errors, Roots: roots}, root)
+		}
+		if s.spaceMap != nil {
+			s.spaceMap.store(root)
+		}
 	}
 
 	p.Done = true
@@ -93,7 +109,7 @@ func (s *ScanService) Scan(ctx context.Context, roots []string, onProgress func(
 	onProgress(p)
 
 	return ScanResult{
-		Report:     b.Report(),
+		Report:     report,
 		Errors:     p.Errors,
 		DurationMs: s.now().Sub(start).Milliseconds(),
 		Roots:      roots,
