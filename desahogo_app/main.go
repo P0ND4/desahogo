@@ -29,6 +29,9 @@ var assets embed.FS
 // topItems is how many items each category and the largest-files list keep.
 const topItems = 25
 
+// spaceMapChildren is how many tiles the space map shows per folder at most.
+const spaceMapChildren = 80
+
 func main() {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -61,6 +64,8 @@ func main() {
 		Bin:     bin,
 		Workers: 4,
 	})
+	classifier := domain.NewClassifier(home)
+	spaceMap := application.NewSpaceMapService(classifier, spaceMapChildren)
 	runner := execrun.Runner{Dirs: execrun.SearchPath(home)}
 	uninstaller := application.NewUninstallerService(application.UninstallerDeps{
 		Home: home,
@@ -79,7 +84,8 @@ func main() {
 	app := desktop.New(desktop.Deps{
 		Home:             home,
 		Roots:            []string{"/"},
-		Scan:             application.NewScanService(walker, domain.NewClassifier(home), topItems, time.Now),
+		Scan:             application.NewScanService(walker, classifier, topItems, time.Now).WithSpaceMap(spaceMap),
+		SpaceMap:         spaceMap,
 		Clean:            application.NewQuickCleanService(home, bin, meter),
 		Recommendations:  recommendations,
 		Duplicates:       duplicates,

@@ -40,9 +40,11 @@ type Deps struct {
 	Recommendations *application.RecommendationsService
 	Duplicates      *application.DuplicatesService
 	Uninstaller     *application.UninstallerService
-	Disk            application.DiskStats
-	Permissions     application.Permissions
-	Reveal          func(path string) error
+	// SpaceMap holds the folder size index of the last full scan. Optional.
+	SpaceMap    *application.SpaceMapService
+	Disk        application.DiskStats
+	Permissions application.Permissions
+	Reveal      func(path string) error
 	// EnableFullScreen makes the window full-screen capable once it exists. Optional.
 	EnableFullScreen func()
 	// Emit sends an event to the frontend. Optional: defaults to the Wails runtime.
@@ -143,7 +145,13 @@ func (a *App) RunQuickClean(targetIDs []string) (application.CleanResult, error)
 }
 
 // MoveToTrash moves one item chosen by the user to the Trash.
-func (a *App) MoveToTrash(path string) error { return a.deps.Clean.MoveToTrash(path) }
+func (a *App) MoveToTrash(path string) error {
+	if err := a.deps.Clean.MoveToTrash(path); err != nil {
+		return err
+	}
+	a.forgetInSpaceMap(path)
+	return nil
+}
 
 // EmptyTrash permanently deletes the Trash contents.
 func (a *App) EmptyTrash() error { return a.deps.Clean.EmptyTrash() }
