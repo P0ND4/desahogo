@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {
   clampThreshold, DEFAULT_SETTINGS, sampleFreeBytes, sliderPercent, THRESHOLD_MAX, THRESHOLD_MIN, withSetting,
-} from './settings'
+} from '../../../src/shared/lib/settings'
 
 describe('clampThreshold', () => {
   it('keeps whole gigabytes between 1 and 100', () => {

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {squarify, type Rect} from './treemap'
+import {squarify, type Rect} from '../../../../src/features/space-map/lib/treemap'
 
 const bounds: Rect = {x: 10, y: 20, w: 600, h: 400}
 const EPS = 1e-6

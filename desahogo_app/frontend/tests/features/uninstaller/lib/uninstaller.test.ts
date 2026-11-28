@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest'
-import type {AppDetail, InstalledApp} from '../../../shared/lib/types'
+import type {AppDetail, InstalledApp} from '../../../../src/shared/lib/types'
 import {
   appColor, appMonogram, defaultLeftoverSelection, filterApps, isPossibleLeftover, measuredTotal, selectedLeftovers,
   sortApps, toggleLeftover, uninstallTotals, withSizes,
-} from './uninstaller'
+} from '../../../../src/features/uninstaller/lib/uninstaller'
 
 const app = (name: string, bytes: number, lastUsedMs: number, bundleId = `com.example.${name.replace(/\W/g, '')}`): InstalledApp =>
   ({path: `/Applications/${name}.app`, name, bundleId, version: '1.0', bytes, lastUsedMs, running: false, removable: true})

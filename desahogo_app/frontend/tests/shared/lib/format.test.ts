@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {formatBytes, formatCount, percentOf, shortenPath} from './format'
+import {formatBytes, formatCount, percentOf, shortenPath} from '../../../src/shared/lib/format'
 
 describe('formatBytes', () => {
   it('uses decimal units like Finder', () => {

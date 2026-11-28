@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest'
 import {
   baselineFor, chartGeometry, deltaPercent, filterSamples, formatDelta, freeChange, nearestPoint, niceTicks,
-} from './history'
-import type {FreeSample, SnapshotSummary} from '../../../shared/lib/types'
+} from '../../../../src/features/history/lib/history'
+import type {FreeSample, SnapshotSummary} from '../../../../src/shared/lib/types'
 
 const DAY = 86_400_000
 const NOW = Date.UTC(2026, 10, 28, 12)

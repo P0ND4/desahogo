@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
-import {detectLanguage, translate, SUPPORTED_LANGUAGES} from './i18n'
-import {en} from './messages/en'
-import {es} from './messages/es'
+import {detectLanguage, translate, SUPPORTED_LANGUAGES} from '../../src/i18n/i18n'
+import {en} from '../../src/i18n/messages/en'
+import {es} from '../../src/i18n/messages/es'
 
 describe('detectLanguage', () => {
   it('prefers the saved choice', () => {

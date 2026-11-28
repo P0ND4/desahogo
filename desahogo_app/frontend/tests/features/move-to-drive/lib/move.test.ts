@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest'
 import {
   FAT_MAX_FILE_BYTES, canMoveToDrive, moveErrorKey, moveFraction, moveTotals, spaceNeeded, usedFraction, volumeBlock,
-} from './move'
-import type {ExternalVolume, MoveProgress} from '../../../shared/lib/types'
+} from '../../../../src/features/move-to-drive/lib/move'
+import type {ExternalVolume, MoveProgress} from '../../../../src/shared/lib/types'
 
 const GiB = 1024 ** 3
 const MiB = 1024 ** 2

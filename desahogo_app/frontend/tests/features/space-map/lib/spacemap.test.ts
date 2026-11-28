@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
-import type {SpaceFolder} from '../../../shared/lib/types'
-import {breadcrumbs, forgetChild, isTrashable, parentPath, shareOfParent, tileLabel} from './spacemap'
-import {demoExploreFolder} from '../../../shared/lib/demo'
+import type {SpaceFolder} from '../../../../src/shared/lib/types'
+import {breadcrumbs, forgetChild, isTrashable, parentPath, shareOfParent, tileLabel} from '../../../../src/features/space-map/lib/spacemap'
+import {demoExploreFolder} from '../../../../src/shared/lib/demo'
 
 const folder: SpaceFolder = {
   path: '/Users/you/Movies', name: 'Movies', bytes: 1000, files: 10,
