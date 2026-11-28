@@ -15,6 +15,7 @@ import {Toast, type ToastMessage} from '../components/organisms/Toast'
 import {PermissionBanner} from '../components/molecules/PermissionBanner'
 import {Button} from '../components/atoms/Button'
 import {OverviewContainer} from './OverviewContainer'
+import {RecommendationsContainer} from './RecommendationsContainer'
 
 const SIDEBAR_ITEMS: readonly SidebarItem[] = [
   {id: 'overview', icon: 'home'},
@@ -65,6 +66,9 @@ export function AppContainer() {
       case 'overview':
         return <OverviewContainer overview={overview} refreshOverview={refresh} onQuickClean={clean.show}
                                   notify={notify} describeError={describeError}/>
+      case 'recommendations':
+        return <RecommendationsContainer home={overview?.home ?? ''} notify={notify} describeError={describeError}
+                                         onChanged={() => void refresh()}/>
       case 'spaceMap':
         return placeholder(t('placeholder.spaceMap'), scan.result ? undefined : {
           notice: t('placeholder.spaceMapNeedsScan'),

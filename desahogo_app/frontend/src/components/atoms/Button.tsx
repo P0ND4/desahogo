@@ -32,7 +32,7 @@ export function Button({variant = 'secondary', size = 'md', icon, children, clas
         ${variants[variant]} ${sizes[size]} ${className}`}
       {...rest}
     >
-      {icon && <Icon name={icon} size={size === 'lg' ? 20 : size === 'sm' ? 14 : 16}/>}
+      {icon && <Icon name={icon} className="shrink-0" size={size === 'lg' ? 20 : size === 'sm' ? 14 : 16}/>}
       {children}
     </button>
   )
