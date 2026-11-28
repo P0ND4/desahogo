@@ -24,7 +24,9 @@ Usage:
 projects and more, and lists what each recommendation would free. Read-only.
 
 "recommend apply" applies a Trash recommendation: it moves the items selected
-by default to the Trash, and only with --yes (without it, it lists them).
+by default to the Trash, and only with --yes (without it, it lists them). If
+any item could not be moved, what moved is still reported and the exit code
+is 1.
 Recommendations that run a command or delete permanently are never run from
 the command line: their exact command is printed so you can run it from the
 app, where it can be confirmed. LM Studio models (lmstudio_models) all start
@@ -182,10 +184,10 @@ func (c *cli) applyRecommendation(ctx context.Context, id domain.RecommendationI
 		return c.fail("recommend", err)
 	}
 	if asJSON {
-		return c.printJSON(res)
+		return failedIf(c.printJSON(res), len(res.Failures))
 	}
 	c.reportMoved(res.Items, res.FreedBytes, res.Failures)
-	return ExitOK
+	return failedIf(ExitOK, len(res.Failures))
 }
 
 // refuseCommand prints the exact commands of a command recommendation and

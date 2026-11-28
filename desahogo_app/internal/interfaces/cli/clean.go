@@ -21,7 +21,8 @@ Usage:
 
 Quick clean empties caches and logs that apps and tools rebuild on demand by
 moving their contents to the Trash. By default it is a dry run that lists what
-would move and the total. Items are moved only with --yes.
+would move and the total. Items are moved only with --yes. If any item could
+not be moved, what moved is still reported and the exit code is 1.
 
 Options:
   --dry-run          Only list what would move (the default)
@@ -89,10 +90,19 @@ func runClean(ctx context.Context, c *cli, args []string) int {
 		return c.fail("clean", err)
 	}
 	if *asJSON {
-		return c.printJSON(res)
+		return failedIf(c.printJSON(res), len(res.Failures))
 	}
 	c.reportMoved(res.MovedItems, res.MovedBytes, res.Failures)
-	return ExitOK
+	return failedIf(ExitOK, len(res.Failures))
+}
+
+// failedIf turns a successful exit code into ExitError when some items could
+// not be moved; what did move was already reported.
+func failedIf(code, failures int) int {
+	if code == ExitOK && failures > 0 {
+		return ExitError
+	}
+	return code
 }
 
 // selectTargets keeps the targets named in list (comma separated), or all of

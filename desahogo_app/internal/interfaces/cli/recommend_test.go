@@ -114,6 +114,26 @@ func TestRecommendApplyYesUsesGuardedTrashPath(t *testing.T) {
 	}
 }
 
+func TestRecommendApplyYesExits1WhenAnItemFails(t *testing.T) {
+	for _, extra := range [][]string{nil, {"--json"}} {
+		recs := sampleRecs()
+		recs.result = application.RecommendationResult{FreedBytes: 1_000_000_000, Items: 1,
+			Failures: []application.CleanFailure{{Path: "/Users/test/Downloads/b.zip", Reason: "changed_since_analysis"}}}
+		args := append([]string{"recommend", "apply", "old_downloads", "--yes"}, extra...)
+		code, out, errOut := run(t, Deps{Home: "/Users/test", Recommendations: recs}, args...)
+		if code != ExitError || len(recs.applied) != 1 {
+			t.Fatalf("%v: code=%d applied=%v", args, code, recs.applied)
+		}
+		if extra == nil && (!strings.Contains(out, "Moved 1 item (1 GB) to the Trash") ||
+			!strings.Contains(errOut, "~/Downloads/b.zip: changed_since_analysis")) {
+			t.Fatalf("%v: stdout=%q stderr=%q", args, out, errOut)
+		}
+		if extra != nil && !strings.Contains(out, `"items": 1`) {
+			t.Fatalf("%v: stdout=%q", args, out)
+		}
+	}
+}
+
 func TestRecommendApplyRefusesPermanentCommand(t *testing.T) {
 	for _, tc := range []struct{ id, command string }{
 		{"docker_prune", "docker system prune -f"},

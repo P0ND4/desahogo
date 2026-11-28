@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,10 +13,20 @@ import (
 )
 
 // recordingBin is a fake TrashBin: it records paths and never touches them.
-type recordingBin struct{ trashed []string }
+// Paths whose base name is in fail are refused.
+type recordingBin struct {
+	trashed []string
+	fail    map[string]bool
+}
 
-func (b *recordingBin) Trash(p string) error { b.trashed = append(b.trashed, p); return nil }
-func (b *recordingBin) Empty() error         { panic("the CLI must never empty the Trash") }
+func (b *recordingBin) Trash(p string) error {
+	if b.fail[filepath.Base(p)] {
+		return errors.New("operation not permitted")
+	}
+	b.trashed = append(b.trashed, p)
+	return nil
+}
+func (b *recordingBin) Empty() error { panic("the CLI must never empty the Trash") }
 
 type fileSizeMeter struct{}
 
@@ -91,6 +102,27 @@ func TestCleanYesMovesSelectedTargetsToTrash(t *testing.T) {
 	}
 	if !strings.Contains(out, "Moved 3 items (6 KB) to the Trash") {
 		t.Fatalf("out = %q", out)
+	}
+}
+
+func TestCleanYesExits1WhenAnItemFails(t *testing.T) {
+	for _, args := range [][]string{{"clean", "--yes", "--target", "user_caches"}, {"clean", "--yes", "--target", "user_caches", "--json"}} {
+		home, bin, svc := cleanHome(t)
+		bin.fail = map[string]bool{"blob.bin": true}
+		code, out, errOut := run(t, Deps{Home: home, Clean: svc}, args...)
+		if code != ExitError {
+			t.Fatalf("%v: code = %d, want 1", args, code)
+		}
+		if len(bin.trashed) != 1 || !strings.HasSuffix(bin.trashed[0], "com.app") {
+			t.Fatalf("%v: trashed %v", args, bin.trashed)
+		}
+		// What succeeded is still reported.
+		if !strings.Contains(out, "Moved 1 item (3 KB) to the Trash") && !strings.Contains(out, `"movedItems": 1`) {
+			t.Fatalf("%v: out = %q", args, out)
+		}
+		if len(args) == 4 && !strings.Contains(errOut, "blob.bin: operation not permitted") {
+			t.Fatalf("%v: stderr = %q", args, errOut)
+		}
 	}
 }
 
