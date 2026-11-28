@@ -18,6 +18,10 @@ export function EmptyTrash() {
   return window['go']['desktop']['App']['EmptyTrash']();
 }
 
+export function ExploreFolder(arg1) {
+  return window['go']['desktop']['App']['ExploreFolder'](arg1);
+}
+
 export function GetAppLeftovers(arg1) {
   return window['go']['desktop']['App']['GetAppLeftovers'](arg1);
 }

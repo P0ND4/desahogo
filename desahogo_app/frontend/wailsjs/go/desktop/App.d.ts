@@ -11,6 +11,8 @@ export function CancelScan():Promise<void>;
 
 export function EmptyTrash():Promise<void>;
 
+export function ExploreFolder(arg1:string):Promise<application.SpaceFolder>;
+
 export function GetAppLeftovers(arg1:string):Promise<application.AppDetail>;
 
 export function GetOverview():Promise<desktop.Overview>;
