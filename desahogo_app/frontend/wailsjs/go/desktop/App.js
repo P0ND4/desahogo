@@ -18,12 +18,24 @@ export function EmptyTrash() {
   return window['go']['desktop']['App']['EmptyTrash']();
 }
 
+export function GetAppLeftovers(arg1) {
+  return window['go']['desktop']['App']['GetAppLeftovers'](arg1);
+}
+
 export function GetOverview() {
   return window['go']['desktop']['App']['GetOverview']();
 }
 
 export function GetRecommendations() {
   return window['go']['desktop']['App']['GetRecommendations']();
+}
+
+export function ListApps() {
+  return window['go']['desktop']['App']['ListApps']();
+}
+
+export function MeasureApps() {
+  return window['go']['desktop']['App']['MeasureApps']();
 }
 
 export function MoveToTrash(arg1) {
@@ -64,4 +76,8 @@ export function ToggleFullScreen() {
 
 export function TrashDuplicates(arg1) {
   return window['go']['desktop']['App']['TrashDuplicates'](arg1);
+}
+
+export function UninstallApp(arg1, arg2) {
+  return window['go']['desktop']['App']['UninstallApp'](arg1, arg2);
 }

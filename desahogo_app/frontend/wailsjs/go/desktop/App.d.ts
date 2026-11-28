@@ -11,9 +11,15 @@ export function CancelScan():Promise<void>;
 
 export function EmptyTrash():Promise<void>;
 
+export function GetAppLeftovers(arg1:string):Promise<application.AppDetail>;
+
 export function GetOverview():Promise<desktop.Overview>;
 
 export function GetRecommendations():Promise<application.RecommendationsReport>;
+
+export function ListApps():Promise<Array<application.InstalledApp>>;
+
+export function MeasureApps():Promise<Record<string, number>>;
 
 export function MoveToTrash(arg1:string):Promise<void>;
 
@@ -34,3 +40,5 @@ export function StartScan():Promise<void>;
 export function ToggleFullScreen():Promise<void>;
 
 export function TrashDuplicates(arg1:Array<string>):Promise<application.DuplicatesTrashResult>;
+
+export function UninstallApp(arg1:string,arg2:Array<string>):Promise<application.UninstallResult>;

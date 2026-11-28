@@ -1,5 +1,82 @@
 export namespace application {
 	
+	export class AppLeftover {
+	    path: string;
+	    kind: string;
+	    bytes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new AppLeftover(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.kind = source["kind"];
+	        this.bytes = source["bytes"];
+	    }
+	}
+	export class InstalledApp {
+	    path: string;
+	    name: string;
+	    bundleId: string;
+	    version: string;
+	    bytes: number;
+	    lastUsedMs: number;
+	    running: boolean;
+	    removable: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new InstalledApp(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.name = source["name"];
+	        this.bundleId = source["bundleId"];
+	        this.version = source["version"];
+	        this.bytes = source["bytes"];
+	        this.lastUsedMs = source["lastUsedMs"];
+	        this.running = source["running"];
+	        this.removable = source["removable"];
+	    }
+	}
+	export class AppDetail {
+	    app: InstalledApp;
+	    leftovers: AppLeftover[];
+	    totalBytes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new AppDetail(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.app = this.convertValues(source["app"], InstalledApp);
+	        this.leftovers = this.convertValues(source["leftovers"], AppLeftover);
+	        this.totalBytes = source["totalBytes"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	export class CleanFailure {
 	    path: string;
 	    reason: string;
@@ -238,6 +315,7 @@ export namespace application {
 		    return a;
 		}
 	}
+	
 	export class RecommendationItem {
 	    path: string;
 	    name: string;
@@ -363,6 +441,43 @@ export namespace application {
 	        this.recommendations = this.convertValues(source["recommendations"], Recommendation);
 	        this.totalBytes = source["totalBytes"];
 	        this.analyzedAtMs = source["analyzedAtMs"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class UninstallResult {
+	    appMoved: boolean;
+	    movedBytes: number;
+	    movedItems: number;
+	    failures: CleanFailure[];
+	
+	    static createFrom(source: any = {}) {
+	        return new UninstallResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.appMoved = source["appMoved"];
+	        this.movedBytes = source["movedBytes"];
+	        this.movedItems = source["movedItems"];
+	        this.failures = this.convertValues(source["failures"], CleanFailure);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

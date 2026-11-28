@@ -39,6 +39,7 @@ type Deps struct {
 	Clean           *application.QuickCleanService
 	Recommendations *application.RecommendationsService
 	Duplicates      *application.DuplicatesService
+	Uninstaller     *application.UninstallerService
 	Disk            application.DiskStats
 	Permissions     application.Permissions
 	Reveal          func(path string) error
