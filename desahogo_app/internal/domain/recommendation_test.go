@@ -236,8 +236,8 @@ func TestRecommendationKinds(t *testing.T) {
 			t.Errorf("%s should be command", id)
 		}
 	}
-	if len(AllRecommendationIDs()) != 8 {
-		t.Fatalf("want 8 ids, got %d", len(AllRecommendationIDs()))
+	if len(AllRecommendationIDs()) != 16 {
+		t.Fatalf("want 16 ids, got %d", len(AllRecommendationIDs()))
 	}
 }
 

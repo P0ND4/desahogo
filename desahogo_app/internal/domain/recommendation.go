@@ -26,6 +26,15 @@ const (
 	RecOldDownloads  RecommendationID = "old_downloads"
 	RecLargeOldFiles RecommendationID = "large_old_files"
 	RecTimeMachine   RecommendationID = "time_machine_snapshots"
+
+	RecForgottenProjects RecommendationID = "forgotten_projects"
+	RecSimRuntimes       RecommendationID = "simulator_runtimes"
+	RecAndroid           RecommendationID = "android_emulators"
+	RecOllama            RecommendationID = "ollama_models"
+	RecLMStudio          RecommendationID = "lmstudio_models"
+	RecPackageCaches     RecommendationID = "package_caches"
+	RecConda             RecommendationID = "conda_clean"
+	RecAppCaches         RecommendationID = "app_caches"
 )
 
 // RecommendationKind says how a recommendation frees space.
@@ -49,13 +58,15 @@ const (
 // AllRecommendationIDs lists every recommendation in a stable order.
 func AllRecommendationIDs() []RecommendationID {
 	return []RecommendationID{RecDocker, RecHomebrew, RecSimulators, RecDeviceSupport, RecXcodeArchives,
-		RecOldDownloads, RecLargeOldFiles, RecTimeMachine}
+		RecOldDownloads, RecLargeOldFiles, RecTimeMachine, RecForgottenProjects, RecSimRuntimes, RecAndroid,
+		RecOllama, RecLMStudio, RecPackageCaches, RecConda, RecAppCaches}
 }
 
 // KindOf returns how a recommendation frees space.
 func KindOf(id RecommendationID) RecommendationKind {
 	switch id {
-	case RecDeviceSupport, RecXcodeArchives, RecOldDownloads, RecLargeOldFiles:
+	case RecDeviceSupport, RecXcodeArchives, RecOldDownloads, RecLargeOldFiles, RecForgottenProjects, RecAndroid,
+		RecLMStudio, RecPackageCaches, RecAppCaches:
 		return KindTrash
 	default:
 		return KindCommand
@@ -81,7 +92,8 @@ var brewEnv = []string{"HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_ENV_HINTS=1"}
 func BrewEnv() []string { return append([]string(nil), brewEnv...) }
 
 // ActionCommand returns the fixed cleanup command of a command recommendation.
-// Time Machine snapshots use DeleteSnapshotCommand instead.
+// Time Machine snapshots use DeleteSnapshotCommand and recommendations with
+// per-item commands use ItemCommand instead.
 func ActionCommand(id RecommendationID) (Command, bool) {
 	switch id {
 	case RecDocker:
@@ -90,6 +102,8 @@ func ActionCommand(id RecommendationID) (Command, bool) {
 		return Command{Name: "brew", Args: []string{"cleanup"}, Env: BrewEnv()}, true
 	case RecSimulators:
 		return Command{Name: "xcrun", Args: []string{"simctl", "delete", "unavailable"}}, true
+	case RecConda:
+		return Command{Name: "conda", Args: []string{"clean", "--all", "--yes"}}, true
 	}
 	return Command{}, false
 }
