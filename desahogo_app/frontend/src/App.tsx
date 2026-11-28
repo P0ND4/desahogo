@@ -1,5 +1,6 @@
 import {AppContainer} from './containers/AppContainer'
 import {ScanProvider} from './hooks/ScanContext'
+import {DuplicatesProvider} from './hooks/DuplicatesContext'
 import {I18nProvider} from './i18n/I18nProvider'
 import {backend} from './lib/backend'
 
@@ -9,7 +10,9 @@ export default function App() {
   return (
     <I18nProvider onLanguageChange={localizeMenus}>
       <ScanProvider>
-        <AppContainer/>
+        <DuplicatesProvider>
+          <AppContainer/>
+        </DuplicatesProvider>
       </ScanProvider>
     </I18nProvider>
   )
