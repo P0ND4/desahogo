@@ -29,7 +29,7 @@ func (noRecs) AnalyzeTrash(context.Context, []domain.RecommendationID) ([]applic
 	return nil, nil
 }
 
-func (noRecs) ApplyTrash(context.Context, string, []string) (application.RecommendationResult, error) {
+func (noRecs) ApplyAnalyzedTrash(context.Context, string, []string) (application.RecommendationResult, error) {
 	return application.RecommendationResult{}, errors.New("not expected")
 }
 

@@ -90,7 +90,7 @@ type QuickCleaner interface {
 // way to run a command recommendation.
 type TrashRecommender interface {
 	AnalyzeTrash(ctx context.Context, ids []domain.RecommendationID) ([]Recommendation, error)
-	ApplyTrash(ctx context.Context, id string, paths []string) (RecommendationResult, error)
+	ApplyAnalyzedTrash(ctx context.Context, id string, paths []string) (RecommendationResult, error)
 }
 
 // AutoCleanStore persists the automatic cleanup state and run log.
@@ -328,7 +328,7 @@ func (s *AutoCleanService) runRecommendations(ctx context.Context, ids []domain.
 				r.Skipped = ReasonNothingToClean
 				break
 			}
-			res, err := s.deps.Recs.ApplyTrash(ctx, string(id), paths)
+			res, err := s.deps.Recs.ApplyAnalyzedTrash(ctx, string(id), paths)
 			if err != nil {
 				r.Skipped, r.Failures = ReasonFailed, 1
 				break

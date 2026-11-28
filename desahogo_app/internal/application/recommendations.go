@@ -141,9 +141,12 @@ type RecommendationsDeps struct {
 // RecommendationsService finds what can be cleaned and applies it. Analysis is
 // read-only; actions run only fixed commands or move items to the Trash.
 type RecommendationsService struct {
-	deps    RecommendationsDeps
-	mu      sync.Mutex
+	deps RecommendationsDeps
+	mu   sync.Mutex
+	// last is the analysis the app shows (Analyze); auto is the automatic
+	// cleanup's own (AnalyzeTrash), so a run never changes what the app shows.
 	last    map[domain.RecommendationID]Recommendation
+	auto    map[domain.RecommendationID]Recommendation
 	applyMu sync.Mutex
 }
 
@@ -224,8 +227,8 @@ func (s *RecommendationsService) Analyze(ctx context.Context) (RecommendationsRe
 
 // AnalyzeTrash runs only the detectors of the given Trash recommendations;
 // command recommendations are ignored and none of their probes run. The
-// results replace those recommendations in the last analysis, so ApplyTrash
-// checks paths against them.
+// results are kept apart from the app's analysis, so ApplyAnalyzedTrash checks
+// paths against them and the app's analysis stays as the user saw it.
 func (s *RecommendationsService) AnalyzeTrash(ctx context.Context, ids []domain.RecommendationID) ([]Recommendation, error) {
 	want := map[domain.RecommendationID]bool{}
 	for _, id := range ids {
@@ -242,11 +245,11 @@ func (s *RecommendationsService) AnalyzeTrash(ctx context.Context, ids []domain.
 		return nil, err
 	}
 	s.mu.Lock()
-	if s.last == nil {
-		s.last = map[domain.RecommendationID]Recommendation{}
+	if s.auto == nil {
+		s.auto = map[domain.RecommendationID]Recommendation{}
 	}
 	for _, r := range recs {
-		s.last[r.ID] = r
+		s.auto[r.ID] = r
 	}
 	s.mu.Unlock()
 	return recs, nil
@@ -342,6 +345,13 @@ func nonNil(s []string) []string {
 // move only the given paths, which must belong to that analysis; command
 // recommendations take no paths and run their fixed command.
 func (s *RecommendationsService) Apply(ctx context.Context, id string, paths []string) (RecommendationResult, error) {
+	return s.apply(ctx, &s.last, id, paths)
+}
+
+// apply runs a recommendation of the analysis held in snap and then drops it
+// from that analysis.
+func (s *RecommendationsService) apply(ctx context.Context, snap *map[domain.RecommendationID]Recommendation,
+	id string, paths []string) (RecommendationResult, error) {
 	rid := domain.RecommendationID(id)
 	known := false
 	for _, k := range domain.AllRecommendationIDs() {
@@ -356,7 +366,7 @@ func (s *RecommendationsService) Apply(ctx context.Context, id string, paths []s
 	defer s.applyMu.Unlock()
 
 	s.mu.Lock()
-	rec, ok := s.last[rid]
+	rec, ok := (*snap)[rid]
 	s.mu.Unlock()
 	if !ok {
 		return RecommendationResult{}, fmt.Errorf("%w: %s", ErrNotAnalyzed, id)
@@ -385,7 +395,7 @@ func (s *RecommendationsService) Apply(ctx context.Context, id string, paths []s
 		return RecommendationResult{}, err
 	}
 	s.mu.Lock()
-	delete(s.last, rid) // the estimate is stale: a new analysis is required
+	delete(*snap, rid) // the estimate is stale: a new analysis is required
 	s.mu.Unlock()
 	return res, nil
 }
@@ -394,11 +404,22 @@ func (s *RecommendationsService) Apply(ctx context.Context, id string, paths []s
 // items to the Trash with the same checks as Apply, and refuses every command
 // recommendation before anything runs.
 func (s *RecommendationsService) ApplyTrash(ctx context.Context, id string, paths []string) (RecommendationResult, error) {
+	return s.applyTrashFrom(ctx, &s.last, id, paths)
+}
+
+// ApplyAnalyzedTrash is ApplyTrash against the analysis of AnalyzeTrash, for
+// the automatic cleanup. The app's analysis is not used or changed.
+func (s *RecommendationsService) ApplyAnalyzedTrash(ctx context.Context, id string, paths []string) (RecommendationResult, error) {
+	return s.applyTrashFrom(ctx, &s.auto, id, paths)
+}
+
+func (s *RecommendationsService) applyTrashFrom(ctx context.Context, snap *map[domain.RecommendationID]Recommendation,
+	id string, paths []string) (RecommendationResult, error) {
 	rid := domain.RecommendationID(id)
 	if domain.KindOf(rid) != domain.KindTrash || domain.HasItemCommands(rid) {
 		return RecommendationResult{}, fmt.Errorf("%w: %s", ErrNotTrashRecommendation, id)
 	}
-	return s.Apply(ctx, id, paths)
+	return s.apply(ctx, snap, id, paths)
 }
 
 // selectItems returns the analyzed items matching keys, in order and without
