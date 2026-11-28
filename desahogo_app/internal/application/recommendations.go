@@ -30,6 +30,8 @@ const (
 	ReasonNothingToClean   = "nothing_to_clean"
 	ReasonNoPermission     = "no_permission"
 	ReasonNoSnapshots      = "no_snapshots"
+	// ReasonServerNotRunning: the tool is installed but its background server is not running.
+	ReasonServerNotRunning = "server_not_running"
 	ReasonTimeout          = "timeout"
 	ReasonFailed           = "failed"
 )
@@ -39,6 +41,19 @@ const (
 	ReasonMissingSinceAnalysis = "missing since the analysis"
 	ReasonChangedSinceAnalysis = "changed since the analysis"
 	ReasonNoLongerMatches      = "no longer matches the recommendation"
+	ReasonAppRunning           = "the app is running; quit it first"
+)
+
+// Item notes: codes the interface explains next to an item.
+const (
+	// NoteNewestRuntime: the newest simulator runtime of its platform, unselected by default.
+	NoteNewestRuntime = "newest_runtime"
+	// NoteEmulator: an Android emulator (virtual device), unselected by default.
+	NoteEmulator = "emulator"
+	// NoteRedownload: the packages are downloaded again by the next build.
+	NoteRedownload = "redownload"
+	// NoteAppRunning: the app using this cache is open, so it starts unselected.
+	NoteAppRunning = "app_running"
 )
 
 // RecommendationItem is one file or folder a recommendation affects.
@@ -47,6 +62,16 @@ type RecommendationItem struct {
 	Name       string `json:"name"`
 	Bytes      int64  `json:"bytes"`
 	ModifiedMs int64  `json:"modifiedMs"`
+	// Group puts related items together: a project folder, a tool or an app name.
+	Group string `json:"group"`
+	// LastUsedMs is when the item (or its project) was last used, when known.
+	LastUsedMs int64 `json:"lastUsedMs"`
+	// Command is the exact command that removes this item, for per-item commands.
+	Command string `json:"command"`
+	// Deselected items start unselected; the user opts in.
+	Deselected bool `json:"deselected"`
+	// Note is a code (Note*) explaining something about the item.
+	Note string `json:"note"`
 }
 
 // Recommendation is one suggested action and what it would free.
@@ -57,10 +82,12 @@ type Recommendation struct {
 	Bytes int64                `json:"bytes"`
 	Items []RecommendationItem `json:"items"`
 	// Commands are the exact command lines run by a command recommendation.
-	Commands   []string `json:"commands"`
-	Permanent  bool     `json:"permanent"`
-	NeedsAdmin bool     `json:"needsAdmin"`
-	Available  bool     `json:"available"`
+	Commands []string `json:"commands"`
+	// Selectable recommendations act only on the items the user selects.
+	Selectable bool `json:"selectable"`
+	Permanent  bool `json:"permanent"`
+	NeedsAdmin bool `json:"needsAdmin"`
+	Available  bool `json:"available"`
 	// Actionable is false when the recommendation is informational only.
 	Actionable bool `json:"actionable"`
 	// Reason is a code (Reason*) set when not available or not actionable.
@@ -99,7 +126,10 @@ type RecommendationsDeps struct {
 	LargeFiles Walker
 	Purgeable  PurgeableSpace
 	Bin        TrashBin
-	Now        func() time.Time
+	// Processes, when set, tells which apps are running (app caches are not
+	// offered while their app is open).
+	Processes ProcessLister
+	Now       func() time.Time
 	// Timeouts for read-only command probes, file system detectors and applied actions.
 	CommandTimeout time.Duration
 	FileTimeout    time.Duration
@@ -156,6 +186,14 @@ func (s *RecommendationsService) detectors() []detector {
 		{domain.RecOldDownloads, f, s.detectOldDownloads},
 		{domain.RecLargeOldFiles, f, s.detectLargeOldFiles},
 		{domain.RecTimeMachine, c, s.detectTimeMachine},
+		{domain.RecForgottenProjects, f, s.detectForgottenProjects},
+		{domain.RecSimRuntimes, c, s.detectSimRuntimes},
+		{domain.RecAndroid, f, s.detectAndroid},
+		{domain.RecOllama, c, s.detectOllama},
+		{domain.RecLMStudio, f, s.detectLMStudio},
+		{domain.RecPackageCaches, f, s.detectPackageCaches},
+		{domain.RecConda, f, s.detectConda},
+		{domain.RecAppCaches, f, s.detectAppCaches},
 	}
 }
 
@@ -199,7 +237,8 @@ type detectorResult struct {
 
 func (s *RecommendationsService) runDetector(parent context.Context, d detector) Recommendation {
 	base := Recommendation{ID: d.id, Kind: domain.KindOf(d.id), Items: []RecommendationItem{}, Commands: []string{},
-		Snapshots: []string{}, Permanent: domain.KindOf(d.id) == domain.KindCommand}
+		Snapshots: []string{}, Permanent: domain.KindOf(d.id) == domain.KindCommand,
+		Selectable: domain.KindOf(d.id) == domain.KindTrash || domain.HasItemCommands(d.id)}
 	if cmd, ok := domain.ActionCommand(d.id); ok {
 		base.Commands = []string{cmd.Display()}
 	}
@@ -294,6 +333,8 @@ func (s *RecommendationsService) Apply(ctx context.Context, id string, paths []s
 	switch {
 	case rec.Kind == domain.KindTrash:
 		res, err = s.applyTrash(ctx, rec, paths)
+	case domain.HasItemCommands(rid):
+		res, err = s.applyItemCommands(ctx, rec, paths)
 	case len(paths) > 0:
 		return RecommendationResult{}, fmt.Errorf("%w: %s takes no paths", ErrPathNotRecommended, id)
 	case rid == domain.RecTimeMachine:
@@ -310,28 +351,44 @@ func (s *RecommendationsService) Apply(ctx context.Context, id string, paths []s
 	return res, nil
 }
 
-func (s *RecommendationsService) applyTrash(ctx context.Context, rec Recommendation, paths []string) (RecommendationResult, error) {
-	if len(paths) == 0 {
-		return RecommendationResult{}, ErrNothingSelected
+// selectItems returns the analyzed items matching keys, in order and without
+// duplicates. Every key must be an item of the analysis, exactly.
+func selectItems(rec Recommendation, keys []string) ([]RecommendationItem, error) {
+	if len(keys) == 0 {
+		return nil, ErrNothingSelected
 	}
-	byPath := make(map[string]RecommendationItem, len(rec.Items))
+	byKey := make(map[string]RecommendationItem, len(rec.Items))
 	for _, it := range rec.Items {
-		byPath[it.Path] = it
+		byKey[it.Path] = it
 	}
-	selected := make([]RecommendationItem, 0, len(paths))
+	selected := make([]RecommendationItem, 0, len(keys))
 	seen := map[string]bool{}
+	for _, k := range keys {
+		it, ok := byKey[k]
+		if !ok {
+			return nil, fmt.Errorf("%w: %s", ErrPathNotRecommended, k)
+		}
+		if !seen[k] {
+			seen[k] = true
+			selected = append(selected, it)
+		}
+	}
+	return selected, nil
+}
+
+func (s *RecommendationsService) applyTrash(ctx context.Context, rec Recommendation, paths []string) (RecommendationResult, error) {
 	for _, p := range paths {
-		clean := filepath.Clean(p)
-		it, ok := byPath[clean]
-		if !ok || clean != p {
+		if filepath.Clean(p) != p {
 			return RecommendationResult{}, fmt.Errorf("%w: %s", ErrPathNotRecommended, p)
 		}
-		if !domain.IsSafeToTrash(s.deps.Home, clean) {
-			return RecommendationResult{}, fmt.Errorf("%w: %s", ErrUnsafePath, p)
-		}
-		if !seen[clean] {
-			seen[clean] = true
-			selected = append(selected, it)
+	}
+	selected, err := selectItems(rec, paths)
+	if err != nil {
+		return RecommendationResult{}, err
+	}
+	for _, it := range selected {
+		if !domain.IsSafeToTrash(s.deps.Home, it.Path) {
+			return RecommendationResult{}, fmt.Errorf("%w: %s", ErrUnsafePath, it.Path)
 		}
 	}
 
@@ -378,6 +435,12 @@ func (s *RecommendationsService) recheck(id domain.RecommendationID, it Recommen
 		matches = meta.IsDir && now.Sub(meta.Modified) >= domain.OldArchivesAge
 	case domain.RecLargeOldFiles:
 		matches = !meta.IsDir && now.Sub(meta.Modified) >= domain.LargeOldFilesAge
+	case domain.RecForgottenProjects:
+		matches = s.stillForgotten(it.Path)
+	case domain.RecAppCaches:
+		if s.appRunning(context.Background(), it.Group) {
+			return ReasonAppRunning
+		}
 	}
 	if !matches {
 		return ReasonNoLongerMatches
@@ -448,6 +511,44 @@ func (s *RecommendationsService) applySnapshots(ctx context.Context, rec Recomme
 	}
 	res.UsedAdmin = true
 	res.Items += len(refused)
+	return res, nil
+}
+
+// applyItemCommands runs the fixed command of each selected item, one by one.
+// Commands are rebuilt from validated keys; nothing comes from the frontend.
+func (s *RecommendationsService) applyItemCommands(ctx context.Context, rec Recommendation, keys []string) (RecommendationResult, error) {
+	selected, err := selectItems(rec, keys)
+	if err != nil {
+		return RecommendationResult{}, err
+	}
+	cmds := make([]domain.Command, 0, len(selected))
+	for _, it := range selected {
+		cmd, err := domain.ItemCommand(rec.ID, it.Path)
+		if err != nil {
+			return RecommendationResult{}, err
+		}
+		cmds = append(cmds, cmd)
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.deps.ApplyTimeout)
+	defer cancel()
+	res := RecommendationResult{Failures: []CleanFailure{}, Ran: []string{}}
+	for i, cmd := range cmds {
+		if err := ctx.Err(); err != nil {
+			return res, err
+		}
+		res.Ran = append(res.Ran, cmd.Display())
+		out, err := s.deps.Runner.Run(ctx, cmd)
+		if err != nil {
+			msg := out.Stderr
+			if strings.TrimSpace(msg) == "" {
+				msg = out.Stdout
+			}
+			res.Failures = append(res.Failures, CleanFailure{Path: selected[i].Path, Reason: firstLine(msg, err)})
+			continue
+		}
+		res.FreedBytes += selected[i].Bytes
+		res.Items++
+	}
 	return res, nil
 }
 
