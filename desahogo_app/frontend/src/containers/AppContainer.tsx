@@ -18,6 +18,7 @@ import {OverviewContainer} from './OverviewContainer'
 import {RecommendationsContainer} from './RecommendationsContainer'
 import {DuplicatesContainer} from './DuplicatesContainer'
 import {UninstallerContainer} from './UninstallerContainer'
+import {SpaceMapContainer} from './SpaceMapContainer'
 
 const SIDEBAR_ITEMS: readonly SidebarItem[] = [
   {id: 'overview', icon: 'home'},
@@ -51,6 +52,8 @@ export function AppContainer() {
     if (/at least one copy/i.test(raw)) return t('errors.lastCopy')
     if (/already running/i.test(raw)) return t('errors.scanRunning')
     if (/app is running/i.test(raw)) return t('errors.appRunning')
+    if (/run a scan first/i.test(raw)) return t('placeholder.spaceMapNeedsScan')
+    if (/not in the space map/i.test(raw)) return t('errors.notInMap')
     return raw
   }, [t])
 
@@ -61,7 +64,7 @@ export function AppContainer() {
   }, [])
 
   const icon = SIDEBAR_ITEMS.find(i => i.id === section)!.icon
-  const placeholder = (description: string, extra?: {notice?: string, action?: ReactNode}) => (
+  const placeholder = (description: string, extra?: {notice?: string, action?: ReactNode, comingSoon?: boolean}) => (
     <SectionPlaceholder icon={icon} title={t(`nav.${section}`)} description={description} {...extra}/>
   )
 
@@ -80,7 +83,12 @@ export function AppContainer() {
         return <UninstallerContainer home={overview?.home ?? ''} notify={notify} describeError={describeError}
                                      onChanged={() => void refresh()}/>
       case 'spaceMap':
-        return placeholder(t('placeholder.spaceMap'), scan.result ? undefined : {
+        if (scan.result) {
+          return <SpaceMapContainer home={overview?.home ?? ''} notify={notify} describeError={describeError}
+                                    onChanged={() => void refresh()}/>
+        }
+        return placeholder(t('placeholder.spaceMap'), {
+          comingSoon: false,
           notice: t('placeholder.spaceMapNeedsScan'),
           action: <Button variant="ghost" size="sm" icon="home" onClick={() => setSection('overview')}>
             {t('placeholder.goToOverview')}
