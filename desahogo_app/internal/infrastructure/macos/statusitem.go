@@ -24,8 +24,19 @@ extern void desahogoStatusAction(int action);
 static NSStatusItem *desahogoStatusItem = nil;
 static DesahogoStatusTarget *desahogoStatusTarget = nil;
 
+// desahogoString converts a C string to an NSString, never returning nil:
+// stringWithUTF8String: returns nil for NULL or invalid UTF-8, and nil titles
+// raise exceptions in AppKit.
+static NSString *desahogoString(const char *s) {
+	if (s == NULL) {
+		return @"";
+	}
+	NSString *str = [NSString stringWithUTF8String:s];
+	return str != nil ? str : @"";
+}
+
 static NSMenuItem *desahogoMenuItem(NSString *title, SEL action) {
-	NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:action keyEquivalent:@""];
+	NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:(title != nil ? title : @"") action:action keyEquivalent:@""];
 	item.target = desahogoStatusTarget;
 	return item;
 }
@@ -34,13 +45,15 @@ static NSMenuItem *desahogoMenuItem(NSString *title, SEL action) {
 // thread. Wails already runs the application loop; this only queues work on it.
 static void presentStatusItem(int visible, const char *title, int warning, const char *info,
 		const char *open, const char *quickClean, const char *scan, const char *quit) {
-	NSString *titleText = [NSString stringWithUTF8String:title];
-	NSString *infoText = [NSString stringWithUTF8String:info];
-	NSString *openText = [NSString stringWithUTF8String:open];
-	NSString *quickText = [NSString stringWithUTF8String:quickClean];
-	NSString *scanText = [NSString stringWithUTF8String:scan];
-	NSString *quitText = [NSString stringWithUTF8String:quit];
+	@autoreleasepool {
+	NSString *titleText = desahogoString(title);
+	NSString *infoText = desahogoString(info);
+	NSString *openText = desahogoString(open);
+	NSString *quickText = desahogoString(quickClean);
+	NSString *scanText = desahogoString(scan);
+	NSString *quitText = desahogoString(quit);
 	dispatch_async(dispatch_get_main_queue(), ^{
+	@autoreleasepool {
 		if (!visible) {
 			if (desahogoStatusItem != nil) {
 				[[NSStatusBar systemStatusBar] removeStatusItem:desahogoStatusItem];
@@ -82,12 +95,15 @@ static void presentStatusItem(int visible, const char *title, int warning, const
 		[menu addItem:[NSMenuItem separatorItem]];
 		[menu addItem:desahogoMenuItem(quitText, @selector(quitApp:))];
 		desahogoStatusItem.menu = menu;
+	}
 	});
+	}
 }
 */
 import "C"
 
 import (
+	"strings"
 	"sync"
 	"unsafe"
 
@@ -139,10 +155,16 @@ func (StatusItem) Present(v application.StatusView) {
 	strs := []string{v.Title, v.Info, v.Open, v.QuickClean, v.Scan, v.Quit}
 	cs := make([]*C.char, len(strs))
 	for i, s := range strs {
-		cs[i] = C.CString(s)
+		cs[i] = C.CString(statusText(s))
 		defer C.free(unsafe.Pointer(cs[i]))
 	}
 	C.presentStatusItem(cbool(v.Visible), cs[0], cbool(v.Warning), cs[1], cs[2], cs[3], cs[4], cs[5])
+}
+
+// statusText makes a string safe to hand to AppKit: valid UTF-8 (invalid
+// bytes become U+FFFD) and no NUL, which would silently cut the C string.
+func statusText(s string) string {
+	return strings.ReplaceAll(strings.ToValidUTF8(s, "\uFFFD"), "\x00", "")
 }
 
 func cbool(b bool) C.int {
