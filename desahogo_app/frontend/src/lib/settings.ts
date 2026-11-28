@@ -13,7 +13,7 @@ export const DEFAULT_AUTO_CLEAN: Readonly<AutoCleanSettings> = {
 
 /** Same defaults as the backend (domain.DefaultSettings). */
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
-  thresholdGB: 10, alertsEnabled: true, showInMenuBar: true, keepInMenuBar: false,
+  thresholdGB: 10, alertsEnabled: true, showInMenuBar: true, keepInMenuBar: true, openAtLogin: false,
   autoClean: {...DEFAULT_AUTO_CLEAN, sources: [...DEFAULT_AUTO_CLEAN.sources]},
 }
 

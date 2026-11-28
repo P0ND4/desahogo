@@ -4,8 +4,16 @@ import "testing"
 
 func TestDefaultSettings(t *testing.T) {
 	s := DefaultSettings()
-	if s.ThresholdGB != 10 || !s.AlertsEnabled || !s.ShowInMenuBar || s.KeepInMenuBar {
+	if s.ThresholdGB != 10 || !s.AlertsEnabled || !s.ShowInMenuBar || !s.KeepInMenuBar || s.OpenAtLogin {
 		t.Fatalf("defaults = %+v", s)
+	}
+}
+
+func TestEqualComparesOpenAtLogin(t *testing.T) {
+	a, b := DefaultSettings(), DefaultSettings()
+	b.OpenAtLogin = true
+	if a.Equal(b) {
+		t.Fatal("settings differing only in OpenAtLogin must not be equal")
 	}
 }
 

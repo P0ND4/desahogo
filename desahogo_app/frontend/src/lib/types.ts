@@ -273,6 +273,8 @@ export interface Settings {
   showInMenuBar: boolean
   /** Closing the window hides the app instead of quitting it. */
   keepInMenuBar: boolean
+  /** Starts the app hidden in the menu bar at login. */
+  openAtLogin: boolean
   autoClean: AutoCleanSettings
 }
 

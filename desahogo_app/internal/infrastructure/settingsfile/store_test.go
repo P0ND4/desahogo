@@ -46,7 +46,7 @@ func TestLoadKeepsDefaultsForMissingFieldsAndClamps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := domain.Settings{ThresholdGB: 100, AlertsEnabled: false, ShowInMenuBar: true, KeepInMenuBar: false,
+	want := domain.Settings{ThresholdGB: 100, AlertsEnabled: false, ShowInMenuBar: true, KeepInMenuBar: true,
 		AutoClean: domain.DefaultAutoCleanSettings()}
 	if !got.Equal(want) {
 		t.Fatalf("Load() = %+v, want %+v", got, want)
@@ -170,7 +170,64 @@ func TestLoadWithoutAutoCleanKeepsItsDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := s.Load()
-	if !got.Equal(domain.Settings{ThresholdGB: 12, AlertsEnabled: true, ShowInMenuBar: true, AutoClean: domain.DefaultAutoCleanSettings()}) {
+	if !got.Equal(domain.Settings{ThresholdGB: 12, AlertsEnabled: true, ShowInMenuBar: true, KeepInMenuBar: true,
+		AutoClean: domain.DefaultAutoCleanSettings()}) {
 		t.Fatalf("Load() = %+v", got)
+	}
+}
+
+func writeRaw(t *testing.T, s Store, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(s.Path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(s.Path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLoadMigratesOldFilesToKeepRunningInTheMenuBar(t *testing.T) {
+	// Files written before version 2 always held keepInMenuBar (false was the
+	// old default), so that false is not a choice and becomes on.
+	s := newStore(t)
+	writeRaw(t, s, `{"thresholdGB": 20, "alertsEnabled": true, "showInMenuBar": false, "keepInMenuBar": false}`)
+	got, err := s.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.KeepInMenuBar || got.OpenAtLogin || got.ThresholdGB != 20 || got.ShowInMenuBar {
+		t.Fatalf("migrated settings = %+v", got)
+	}
+}
+
+func TestLoadKeepsAnExplicitOffFromVersion2(t *testing.T) {
+	s := newStore(t)
+	writeRaw(t, s, `{"version": 2, "keepInMenuBar": false, "openAtLogin": true}`)
+	got, err := s.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.KeepInMenuBar || !got.OpenAtLogin {
+		t.Fatalf("Load() = %+v, want keep off and open at login on", got)
+	}
+}
+
+func TestSaveWritesTheVersionSoAnOffChoiceSurvives(t *testing.T) {
+	s := newStore(t)
+	off := domain.DefaultSettings()
+	off.KeepInMenuBar = false
+	if err := s.Save(off); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(s.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"version": 2`) || !strings.Contains(string(data), `"openAtLogin": false`) {
+		t.Fatalf("saved file lacks version or openAtLogin:\n%s", data)
+	}
+	got, err := s.Load()
+	if err != nil || !got.Equal(off) {
+		t.Fatalf("Load() = %+v, %v; want %+v", got, err, off)
 	}
 }

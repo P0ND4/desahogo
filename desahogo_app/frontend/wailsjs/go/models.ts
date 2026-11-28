@@ -989,6 +989,7 @@ export namespace domain {
 	    alertsEnabled: boolean;
 	    showInMenuBar: boolean;
 	    keepInMenuBar: boolean;
+	    openAtLogin: boolean;
 	    autoClean: AutoCleanSettings;
 	
 	    static createFrom(source: any = {}) {
@@ -1001,6 +1002,7 @@ export namespace domain {
 	        this.alertsEnabled = source["alertsEnabled"];
 	        this.showInMenuBar = source["showInMenuBar"];
 	        this.keepInMenuBar = source["keepInMenuBar"];
+	        this.openAtLogin = source["openAtLogin"];
 	        this.autoClean = this.convertValues(source["autoClean"], AutoCleanSettings);
 	    }
 	

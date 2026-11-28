@@ -21,6 +21,8 @@ type Settings struct {
 	ShowInMenuBar bool `json:"showInMenuBar"`
 	// KeepInMenuBar hides the window instead of quitting when it is closed.
 	KeepInMenuBar bool `json:"keepInMenuBar"`
+	// OpenAtLogin starts Desahogo hidden in the menu bar when the user logs in.
+	OpenAtLogin bool `json:"openAtLogin"`
 	// AutoClean schedules the automatic cleanup (Trash-only sources).
 	AutoClean AutoCleanSettings `json:"autoClean"`
 }
@@ -28,7 +30,7 @@ type Settings struct {
 // DefaultSettings are used on first launch and when the saved file is unreadable.
 func DefaultSettings() Settings {
 	return Settings{ThresholdGB: DefaultThresholdGB, AlertsEnabled: true, ShowInMenuBar: true,
-		AutoClean: DefaultAutoCleanSettings()}
+		KeepInMenuBar: true, AutoClean: DefaultAutoCleanSettings()}
 }
 
 // Normalized returns the settings with the threshold clamped to its limits and
@@ -43,7 +45,7 @@ func (s Settings) Normalized() Settings {
 func (s Settings) Equal(o Settings) bool {
 	a, b := s.AutoClean, o.AutoClean
 	return s.ThresholdGB == o.ThresholdGB && s.AlertsEnabled == o.AlertsEnabled &&
-		s.ShowInMenuBar == o.ShowInMenuBar && s.KeepInMenuBar == o.KeepInMenuBar &&
+		s.ShowInMenuBar == o.ShowInMenuBar && s.KeepInMenuBar == o.KeepInMenuBar && s.OpenAtLogin == o.OpenAtLogin &&
 		a.SameSchedule(b) && a.Weekday == b.Weekday && a.Day == b.Day && slices.Equal(a.Sources, b.Sources)
 }
 
