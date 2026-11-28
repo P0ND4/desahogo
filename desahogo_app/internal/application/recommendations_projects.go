@@ -27,6 +27,9 @@ type project struct {
 	// leaving out the regenerable folders themselves.
 	lastUsed  time.Time
 	artifacts []string
+	// container is set when the project holds other projects (a solution,
+	// a multi-module build or a workspace).
+	container bool
 }
 
 func projectEntries(entries []DirEntry) []domain.ProjectEntry {
@@ -44,6 +47,8 @@ func (s *RecommendationsService) inspectProject(dir string, entries []DirEntry) 
 	if !domain.IsProject(pe) {
 		return project{}, false
 	}
+	var p project
+	p.container = domain.IsProjectContainer(pe, func(name string) []byte { return s.manifest(dir, name) })
 	candidates := map[string]bool{}
 	for _, c := range domain.ProjectArtifactCandidates(pe) {
 		candidates[c] = true
@@ -51,7 +56,6 @@ func (s *RecommendationsService) inspectProject(dir string, entries []DirEntry) 
 	for _, c := range s.frameworkArtifacts(dir, entries) {
 		candidates[c] = true
 	}
-	var p project
 	seen := func(t time.Time) {
 		if t.After(p.lastUsed) {
 			p.lastUsed = t
@@ -85,7 +89,9 @@ func (s *RecommendationsService) inspectProject(dir string, entries []DirEntry) 
 			if i >= projectSourceEntries {
 				break
 			}
-			if c.Name == ".DS_Store" {
+			// In a container, the subfolders are its projects: their build
+			// folders do not count as using it.
+			if c.Name == ".DS_Store" || (p.container && c.IsDir && domain.IsArtifactName(c.Name)) {
 				continue
 			}
 			if m, err := s.deps.FS.Stat(filepath.Join(path, c.Name)); err == nil {
@@ -96,6 +102,18 @@ func (s *RecommendationsService) inspectProject(dir string, entries []DirEntry) 
 	return p, true
 }
 
+// manifest reads a project's top-level file, or returns nil.
+func (s *RecommendationsService) manifest(dir, name string) []byte {
+	if s.deps.Files == nil {
+		return nil
+	}
+	b, err := s.deps.Files.ReadFile(filepath.Join(dir, name), projectManifestMax)
+	if err != nil {
+		return nil
+	}
+	return b
+}
+
 // frameworkArtifacts returns the framework build folders a Node project uses,
 // read from its package.json.
 func (s *RecommendationsService) frameworkArtifacts(dir string, entries []DirEntry) []string {
@@ -104,11 +122,7 @@ func (s *RecommendationsService) frameworkArtifacts(dir string, entries []DirEnt
 	}
 	for _, e := range entries {
 		if e.Name == "package.json" && !e.IsDir && !e.IsSymlink {
-			b, err := s.deps.Files.ReadFile(filepath.Join(dir, e.Name), projectManifestMax)
-			if err != nil {
-				return nil
-			}
-			return domain.FrameworkArtifacts(b)
+			return domain.FrameworkArtifacts(s.manifest(dir, e.Name))
 		}
 	}
 	return nil
@@ -135,19 +149,30 @@ func (s *RecommendationsService) detectForgottenProjects(ctx context.Context) (R
 	now := s.deps.Now()
 	rec := Recommendation{}
 	visited := 0
-	var visit func(dir string, depth int) error
-	visit = func(dir string, depth int) error {
+	// containerUsed is when the enclosing project containers were last used;
+	// inContainer is false outside of any container.
+	var visit func(dir string, depth int, inContainer bool, containerUsed time.Time) error
+	visit = func(dir string, depth int, inContainer bool, containerUsed time.Time) error {
 		entries, err := s.deps.FS.ReadDir(dir)
 		if err != nil {
 			return nil
 		}
 		if depth > 0 {
 			if p, ok := s.inspectProject(dir, entries); ok {
-				// A project is not searched further: nested folders are its own.
-				if now.Sub(p.lastUsed) >= domain.ForgottenProjectAge {
-					s.addProject(ctx, &rec, dir, p)
+				// A project in a container is forgotten only when the
+				// container is untouched too.
+				used := p.lastUsed
+				if inContainer && containerUsed.After(used) {
+					used = containerUsed
 				}
-				return nil
+				if now.Sub(used) >= domain.ForgottenProjectAge {
+					s.addProject(ctx, &rec, dir, p, used)
+				}
+				if !p.container {
+					// A project is not searched further: nested folders are its own.
+					return nil
+				}
+				inContainer, containerUsed = true, used
 			}
 		}
 		if depth >= projectWalkDepth {
@@ -157,25 +182,26 @@ func (s *RecommendationsService) detectForgottenProjects(ctx context.Context) (R
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if !e.IsDir || e.IsSymlink || domain.SkipDirInProjectWalk(e.Name, depth+1) {
+			if !e.IsDir || e.IsSymlink || domain.SkipDirInProjectWalk(e.Name, depth+1) ||
+				(inContainer && domain.IsArtifactName(e.Name)) {
 				continue
 			}
 			if visited++; visited > projectWalkMaxDirs {
 				return nil
 			}
-			if err := visit(filepath.Join(dir, e.Name), depth+1); err != nil {
+			if err := visit(filepath.Join(dir, e.Name), depth+1, inContainer, containerUsed); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
-	if err := visit(home, 0); err != nil {
+	if err := visit(home, 0, false, time.Time{}); err != nil {
 		return Recommendation{}, err
 	}
 	return finishTrash(rec)
 }
 
-func (s *RecommendationsService) addProject(ctx context.Context, rec *Recommendation, dir string, p project) {
+func (s *RecommendationsService) addProject(ctx context.Context, rec *Recommendation, dir string, p project, used time.Time) {
 	for _, a := range p.artifacts {
 		it, err := s.item(ctx, a)
 		if err != nil || it.Bytes <= 0 {
@@ -183,14 +209,16 @@ func (s *RecommendationsService) addProject(ctx context.Context, rec *Recommenda
 		}
 		it.Name = filepath.Base(dir) + "/" + filepath.Base(a)
 		it.Group = dir
-		it.LastUsedMs = p.lastUsed.UnixMilli()
+		it.LastUsedMs = used.UnixMilli()
 		rec.Items = append(rec.Items, it)
 		rec.Bytes += it.Bytes
 	}
 }
 
 // stillForgotten re-checks a forgotten project's folder right before it moves:
-// the project must still be of the same type and still be untouched.
+// the project must still be of the same type and still be untouched, and so
+// must every project container it is in. A project inside a project that is
+// not a container was never offered, so it no longer matches.
 func (s *RecommendationsService) stillForgotten(artifactPath string) bool {
 	dir := filepath.Dir(artifactPath)
 	entries, err := s.deps.FS.ReadDir(dir)
@@ -201,10 +229,26 @@ func (s *RecommendationsService) stillForgotten(artifactPath string) bool {
 	if !ok || s.deps.Now().Sub(p.lastUsed) < domain.ForgottenProjectAge {
 		return false
 	}
+	found := false
 	for _, a := range p.artifacts {
-		if a == artifactPath {
-			return true
+		found = found || a == artifactPath
+	}
+	if !found {
+		return false
+	}
+	home := filepath.Clean(s.deps.Home)
+	for up := filepath.Dir(dir); up != home && strings.HasPrefix(up, home+"/"); up = filepath.Dir(up) {
+		entries, err := s.deps.FS.ReadDir(up)
+		if err != nil {
+			return false
+		}
+		c, ok := s.inspectProject(up, entries)
+		if !ok {
+			continue
+		}
+		if !c.container || s.deps.Now().Sub(c.lastUsed) < domain.ForgottenProjectAge {
+			return false
 		}
 	}
-	return false
+	return true
 }
