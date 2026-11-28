@@ -7,6 +7,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-11-28
+
+### Fixed
+
+- The uninstaller can remove apps installed with a .pkg installer (for example Microsoft Office), which
+  belong to the system: Finder moves them to the Trash after asking for your administrator password.
+
 ## [0.5.1] - 2026-11-28
 
 ### Fixed
@@ -179,7 +186,8 @@ First public release.
 - Universal DMG (Apple Silicon and Intel), ad-hoc signed, and Homebrew cask:
   `brew install --cask p0nd4/tap/desahogo`.
 
-[Unreleased]: https://github.com/P0ND4/desahogo/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/P0ND4/desahogo/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/P0ND4/desahogo/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/P0ND4/desahogo/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/P0ND4/desahogo/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/P0ND4/desahogo/compare/v0.3.0...v0.4.0
