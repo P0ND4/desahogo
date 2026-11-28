@@ -7,6 +7,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Redesigned scan screen: real progress percentage against the used disk space, categories that grow live
+  while scanning, elapsed time, speed and the folder being scanned.
+- Redesigned quick clean: each location is a card with an icon, a switch, its size and item count, the space
+  that can be freed is shown up front, and a safety note reminds that everything goes to the Trash.
+- After a quick clean, the items macOS kept (in use or protected) are listed by path instead of only counted.
+
 ## [0.2.0] - 2026-11-28
 
 Spanish, native full screen and a redesigned results screen.

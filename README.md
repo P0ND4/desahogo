@@ -112,7 +112,7 @@ Preview the UI in a browser with demo data (no Wails needed):
 
 ```bash
 cd desahogo_app/frontend && npm install && npm run dev
-# open http://localhost:5173/?demo=done   (scenes: idle, scanning, done, clean)
+# open http://localhost:5173/?demo=done   (scenes: idle, scanning, done, clean, cleaned)
 ```
 
 ## Tests
