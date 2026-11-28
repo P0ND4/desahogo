@@ -14,6 +14,10 @@ export function CancelScan() {
   return window['go']['desktop']['App']['CancelScan']();
 }
 
+export function CompareSnapshots(arg1, arg2) {
+  return window['go']['desktop']['App']['CompareSnapshots'](arg1, arg2);
+}
+
 export function EmptyTrash() {
   return window['go']['desktop']['App']['EmptyTrash']();
 }
@@ -24,6 +28,10 @@ export function ExploreFolder(arg1) {
 
 export function GetAppLeftovers(arg1) {
   return window['go']['desktop']['App']['GetAppLeftovers'](arg1);
+}
+
+export function GetHistory() {
+  return window['go']['desktop']['App']['GetHistory']();
 }
 
 export function GetOverview() {
