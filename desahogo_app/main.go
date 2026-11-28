@@ -19,6 +19,7 @@ import (
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/execrun"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/filehash"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/fswalk"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/historyfile"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/macos"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/settingsfile"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/interfaces/desktop"
@@ -83,6 +84,13 @@ func main() {
 		Bin:       bin,
 		Workers:   4,
 	})
+	history := application.NewHistoryService(application.HistoryDeps{
+		Store:    historyfile.Store{Dir: historyfile.DefaultDir(home)},
+		Disk:     macos.DiskStats{},
+		DiskPath: "/",
+		Home:     home,
+		Now:      time.Now,
+	})
 	monitor := application.NewMonitorService(application.MonitorDeps{
 		Disk:         macos.DiskStats{},
 		Path:         "/",
@@ -91,12 +99,14 @@ func main() {
 		Store:        settingsfile.Store{Path: settingsfile.DefaultPath(home)},
 		RefreshEvery: time.Minute,
 		CheckEvery:   5 * time.Minute,
+		Sampler:      history,
 	})
 	app := desktop.New(desktop.Deps{
 		Home:             home,
 		Roots:            []string{"/"},
-		Scan:             application.NewScanService(walker, classifier, topItems, time.Now).WithSpaceMap(spaceMap),
+		Scan:             application.NewScanService(walker, classifier, topItems, time.Now).WithSpaceMap(spaceMap).WithHistory(history),
 		SpaceMap:         spaceMap,
+		History:          history,
 		Clean:            application.NewQuickCleanService(home, bin, meter),
 		Recommendations:  recommendations,
 		Duplicates:       duplicates,

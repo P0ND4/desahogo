@@ -41,7 +41,9 @@ type Deps struct {
 	Duplicates      *application.DuplicatesService
 	Uninstaller     *application.UninstallerService
 	// SpaceMap holds the folder size index of the last full scan. Optional.
-	SpaceMap    *application.SpaceMapService
+	SpaceMap *application.SpaceMapService
+	// History records scan snapshots and free space over time. Optional.
+	History     *application.HistoryService
 	Disk        application.DiskStats
 	Permissions application.Permissions
 	Reveal      func(path string) error
