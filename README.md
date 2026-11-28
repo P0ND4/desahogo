@@ -147,7 +147,8 @@ git tag v0.1.0 && git push origin v0.1.0
 ```
 
 To update the Homebrew cask automatically, create the repository `<owner>/homebrew-tap` (with at least a
-README on `main`) and add a `HOMEBREW_TAP_TOKEN` secret with write access to it.
+README on `main`), add an SSH deploy key with write access to it, and store the private key as the
+`HOMEBREW_TAP_DEPLOY_KEY` secret of this repository.
 
 ## Contributing
 

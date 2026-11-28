@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Renders the Homebrew cask for a release and pushes it to <owner>/homebrew-tap.
-# Usage: HOMEBREW_TAP_TOKEN=... scripts/update-cask.sh v1.2.3 <sha256>
+# Usage: HOMEBREW_TAP_DEPLOY_KEY="$(cat key)" scripts/update-cask.sh v1.2.3 <sha256>
+# The deploy key is an SSH key with write access to <owner>/homebrew-tap only.
 set -euo pipefail
 
 TAG="$1"
@@ -11,7 +12,12 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-git clone --depth 1 "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/${OWNER}/homebrew-tap.git" "$WORK/tap"
+KEY="$WORK/deploy_key"
+printf '%s\n' "$HOMEBREW_TAP_DEPLOY_KEY" > "$KEY"
+chmod 600 "$KEY"
+export GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+
+git clone --depth 1 "git@github.com:${OWNER}/homebrew-tap.git" "$WORK/tap"
 mkdir -p "$WORK/tap/Casks"
 sed -e "s/__VERSION__/${VERSION}/" -e "s/__SHA256__/${SHA}/" -e "s/__OWNER__/${OWNER}/g" \
   "$ROOT/packaging/homebrew/desahogo.rb.tmpl" > "$WORK/tap/Casks/desahogo.rb"

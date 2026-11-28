@@ -11,8 +11,8 @@ jobs:
   release:
     runs-on: macos-15
     env:
-      # Optional: a fine-grained token with write access to <owner>/homebrew-tap.
-      HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      # Optional: SSH deploy key with write access to <owner>/homebrew-tap only.
+      HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -51,5 +51,5 @@ jobs:
           fi
 
       - name: Update Homebrew tap
-        if: env.HOMEBREW_TAP_TOKEN != ''
+        if: env.HOMEBREW_TAP_DEPLOY_KEY != ''
         run: scripts/update-cask.sh "$GITHUB_REF_NAME" "$(cut -d' ' -f1 dist/Desahogo.dmg.sha256)"
