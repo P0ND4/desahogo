@@ -42,6 +42,9 @@ Forgotten projects, more developer detectors, growth history, automatic cleanup,
 
 ### Fixed
 
+- The test alert and low-space alerts never appeared: they were sent through Script Editor, which macOS
+  blocks silently. Desahogo now sends its own notifications, says when macOS blocks them, and Settings can
+  open System Settings → Notifications.
 - Forgotten projects are also found inside .NET solutions, Gradle and Maven multi-module builds, npm, yarn
   and pnpm workspaces and Cargo workspaces; a project inside one counts as forgotten only when both are
   untouched for 90 days.
