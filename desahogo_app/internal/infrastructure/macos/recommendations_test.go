@@ -3,6 +3,8 @@
 package macos
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -22,6 +24,36 @@ func TestAdminAppleScriptQuotesOnlySafeScripts(t *testing.T) {
 		if _, err := adminAppleScript(bad); err == nil {
 			t.Errorf("%q must be rejected", bad)
 		}
+	}
+}
+
+// Only the exact structure built by domain.AdminDeleteSnapshotsScript may be
+// elevated: chaining any other command with ";" must be refused.
+func TestAdminAppleScriptAcceptsOnlySnapshotDeletions(t *testing.T) {
+	ok := "/usr/bin/tmutil deletelocalsnapshots 2026-11-20-101010; /usr/bin/tmutil deletelocalsnapshots 2026-11-21-000000"
+	if _, err := adminAppleScript(ok); err != nil {
+		t.Fatalf("valid chained deletion refused: %v", err)
+	}
+	for _, bad := range []string{
+		"/usr/bin/tmutil deletelocalsnapshots 2026-11-20-101010; /bin/rm -rf /tmp/x",
+		"/bin/rm -rf /tmp/x",
+		"/usr/bin/tmutil deletelocalsnapshots 2026-11-20-101010;",
+		"/usr/bin/tmutil deletelocalsnapshots 2026-11-20",
+		"/usr/bin/tmutil thinlocalsnapshots / 1 4",
+		"tmutil deletelocalsnapshots 2026-11-20-101010",
+	} {
+		if _, err := adminAppleScript(bad); err == nil {
+			t.Errorf("%q must be rejected", bad)
+		}
+	}
+}
+
+func TestRunScriptAsAdminReportsCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	err := AdminRunner{}.RunScriptAsAdmin(ctx, "/usr/bin/tmutil deletelocalsnapshots 2026-11-20-101010")
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
 	}
 }
 

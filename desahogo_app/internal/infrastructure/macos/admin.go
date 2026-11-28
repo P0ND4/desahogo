@@ -10,8 +10,11 @@ import (
 	"strings"
 )
 
-// safeScript allows only the characters of fixed commands and validated dates.
-var safeScript = regexp.MustCompile(`^[A-Za-z0-9/ ._;-]+$`)
+// safeScript accepts only the exact script domain.AdminDeleteSnapshotsScript
+// builds: one or more snapshot deletions with validated dates joined by "; ".
+// Chaining any other command is refused.
+var safeScript = regexp.MustCompile(
+	`^/usr/bin/tmutil deletelocalsnapshots \d{4}-\d{2}-\d{2}-\d{6}(; /usr/bin/tmutil deletelocalsnapshots \d{4}-\d{2}-\d{2}-\d{6})*$`)
 
 // adminAppleScript wraps a shell script in an administrator prompt. The script
 // must not contain quotes, backslashes or shell expansions.
@@ -33,6 +36,9 @@ func (AdminRunner) RunScriptAsAdmin(ctx context.Context, script string) error {
 		return err
 	}
 	out, err := systemCommand(ctx, "osascript", "-e", as).CombinedOutput()
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return fmt.Errorf("administrator script stopped: %w", ctxErr)
+	}
 	if err != nil {
 		msg := strings.TrimSpace(string(out))
 		if msg == "" {

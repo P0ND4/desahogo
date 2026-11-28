@@ -21,6 +21,10 @@ import (
 // maxOutput caps what is kept from each stream.
 const maxOutput = 4 << 20
 
+// truncatedMarker ends a stream that went over maxOutput, so callers and logs
+// never mistake a cut output for a complete one.
+const truncatedMarker = "\n[output truncated]"
+
 // SearchPath lists where developer tools are installed on a Mac.
 func SearchPath(home string) []string {
 	return []string{
@@ -118,15 +122,29 @@ func (r Runner) env() []string {
 	return append(env, "PATH="+strings.Join(r.Dirs, ":"))
 }
 
-type limitedBuffer struct{ bytes.Buffer }
+type limitedBuffer struct {
+	bytes.Buffer
+	truncated bool
+}
+
+// String returns the kept output, marked when part of it was dropped.
+func (b *limitedBuffer) String() string {
+	if b.truncated {
+		return b.Buffer.String() + truncatedMarker
+	}
+	return b.Buffer.String()
+}
 
 func (b *limitedBuffer) Write(p []byte) (int, error) {
-	if room := maxOutput - b.Len(); room > 0 {
-		if len(p) > room {
-			b.Buffer.Write(p[:room])
-		} else {
-			b.Buffer.Write(p)
-		}
+	room := maxOutput - b.Len()
+	switch {
+	case len(p) <= room:
+		b.Buffer.Write(p)
+	case room > 0:
+		b.Buffer.Write(p[:room])
+		b.truncated = true
+	case len(p) > 0:
+		b.truncated = true
 	}
 	return len(p), nil
 }
