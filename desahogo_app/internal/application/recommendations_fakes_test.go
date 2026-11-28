@@ -106,9 +106,20 @@ type memFS struct {
 	mu      sync.Mutex
 	entries map[string]FileMeta
 	denied  map[string]bool
+	links   map[string]bool
 }
 
-func newFS() *memFS { return &memFS{entries: map[string]FileMeta{}, denied: map[string]bool{}} }
+func newFS() *memFS {
+	return &memFS{entries: map[string]FileMeta{}, denied: map[string]bool{}, links: map[string]bool{}}
+}
+
+// symlink adds a symbolic link at p. Like Lstat, Stat reports it as a non-folder.
+func (m *memFS) symlink(p string) *memFS {
+	m.addParents(p)
+	m.entries[p] = FileMeta{Modified: testNow, Accessed: testNow}
+	m.links[p] = true
+	return m
+}
 
 func (m *memFS) dir(p string, mod time.Time) *memFS {
 	m.addParents(p)
@@ -143,7 +154,7 @@ func (m *memFS) ReadDir(p string) ([]DirEntry, error) {
 	var out []DirEntry
 	for k, v := range m.entries {
 		if path.Dir(k) == p && k != p {
-			out = append(out, DirEntry{Name: path.Base(k), IsDir: v.IsDir})
+			out = append(out, DirEntry{Name: path.Base(k), IsDir: v.IsDir, IsSymlink: m.links[k]})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
@@ -166,7 +177,7 @@ func (m *memFS) Size(_ context.Context, p string) (int64, error) {
 	defer m.mu.Unlock()
 	var total int64
 	for k, v := range m.entries {
-		if !v.IsDir && (k == p || strings.HasPrefix(k, p+"/")) {
+		if !v.IsDir && !m.links[k] && (k == p || strings.HasPrefix(k, p+"/")) {
 			total += v.Size
 		}
 	}
@@ -208,6 +219,13 @@ func (w memWalker) Walk(ctx context.Context, roots []string, emit func(FileRecor
 	return ctx.Err()
 }
 
+type fakeProcesses struct {
+	exes []string
+	err  error
+}
+
+func (p *fakeProcesses) Executables(context.Context) ([]string, error) { return p.exes, p.err }
+
 type fakePurgeable struct {
 	bytes int64
 	err   error
@@ -240,13 +258,18 @@ type env struct {
 	fs     *memFS
 	bin    *recordingBin
 	purge  fakePurgeable
+	procs  *fakeProcesses
 	svc    *RecommendationsService
 }
 
 // newEnv wires a service where every external tool is installed but reports nothing to do.
 func newEnv() *env {
-	e := &env{runner: newRunner(), admin: &fakeAdmin{}, fs: newFS(), bin: &recordingBin{fail: map[string]bool{}}}
+	e := &env{runner: newRunner(), admin: &fakeAdmin{}, fs: newFS(), bin: &recordingBin{fail: map[string]bool{}},
+		procs: &fakeProcesses{}}
 	e.fs.dir(testHome, testNow)
+	// Tools only some developers have start uninstalled; tests install them.
+	e.runner.missing["ollama"] = true
+	e.runner.missing["conda"] = true
 	e.runner.
 		on("docker system df --format {{json .}}", cmdReply{stdout: `{"Type":"Containers","Reclaimable":"0B (0%)"}`}).
 		on("docker images --filter dangling=true --format {{.Size}}", cmdReply{}).
@@ -265,6 +288,7 @@ func (e *env) build() *RecommendationsService {
 		LargeFiles:     memWalker{fs: e.fs, skip: []string{testHome + "/Library"}},
 		Purgeable:      e.purge,
 		Bin:            e.bin,
+		Processes:      e.procs,
 		Now:            func() time.Time { return testNow },
 		CommandTimeout: 200 * time.Millisecond,
 		FileTimeout:    200 * time.Millisecond,
