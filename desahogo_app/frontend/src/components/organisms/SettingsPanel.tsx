@@ -22,6 +22,8 @@ export interface SettingsPanelProps {
   onChange: <K extends keyof Settings>(key: K, value: Settings[K]) => void
   onLanguage: (code: string) => void
   onTestAlert: () => void
+  /** The automatic cleanup card, shown across both columns. */
+  autoClean?: ReactNode
 }
 
 function Card({icon, title, children, className = ''}: {icon: IconName, title: string, children: ReactNode, className?: string}) {
@@ -36,7 +38,7 @@ function Card({icon, title, children, className = ''}: {icon: IconName, title: s
   )
 }
 
-/** Settings section: low-space alerts, menu bar item and language. */
+/** Settings section: low-space alerts, menu bar item, language and automatic cleanup. */
 export function SettingsPanel(p: SettingsPanelProps) {
   const {t} = useI18n()
   const s = p.settings
@@ -118,6 +120,7 @@ export function SettingsPanel(p: SettingsPanelProps) {
                       }/>
         </Card>
         </div>
+        {p.autoClean}
       </div>
     </div>
   )
