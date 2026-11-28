@@ -1,12 +1,19 @@
 {
   "$schema": "https://wails.io/schemas/config.v2.json",
-  "name": "desahogo_app",
-  "outputfilename": "desahogo_app",
-  "frontend:install": "npm install",
+  "name": "Desahogo",
+  "outputfilename": "Desahogo",
+  "frontend:install": "npm ci",
   "frontend:build": "npm run build",
   "frontend:dev:watcher": "npm run dev",
   "frontend:dev:serverUrl": "auto",
   "author": {
     "name": "Desahogo contributors"
+  },
+  "info": {
+    "companyName": "Desahogo",
+    "productName": "Desahogo",
+    "productVersion": "0.1.0",
+    "copyright": "Copyright © 2026 Desahogo contributors. MIT License.",
+    "comments": "Free up space on your Mac"
   }
 }

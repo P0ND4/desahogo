@@ -1,0 +1,103 @@
+// Fictitious data used when the UI runs in a plain browser (no Wails runtime).
+// It powers `npm run dev` previews and the README screenshots.
+import type {CategoryUsage, CleanPreview, CleanResult, Item, Overview, ScanProgress, ScanResult} from './types'
+
+const HOME = '/Users/you'
+const GB = 1e9
+
+const meta: Omit<CategoryUsage, 'bytes' | 'files' | 'topItems'>[] = [
+  {id: 'developer', name: 'Developer', description: 'node_modules, Xcode, simulators, package caches', color: '#D96570', reclaimable: true},
+  {id: 'system', name: 'System', description: 'macOS and system-wide files', color: '#5F6368', reclaimable: false},
+  {id: 'app_data', name: 'App data', description: 'Data apps keep in your Library', color: '#7B8CDE', reclaimable: false},
+  {id: 'apps', name: 'Applications', description: 'Installed app bundles', color: '#4285F4', reclaimable: false},
+  {id: 'photos', name: 'Photos', description: 'Images and photo libraries', color: '#34A853', reclaimable: false},
+  {id: 'caches', name: 'Caches', description: 'Temporary data apps can rebuild', color: '#9B72CB', reclaimable: true},
+  {id: 'videos', name: 'Videos', description: 'Movies and recordings', color: '#1E8E3E', reclaimable: false},
+  {id: 'downloads', name: 'Downloads', description: 'Everything in your Downloads folder', color: '#F2A65A', reclaimable: false},
+  {id: 'documents', name: 'Documents', description: 'PDFs, office files and text', color: '#8AB4F8', reclaimable: false},
+  {id: 'archives', name: 'Archives & installers', description: 'zip, dmg, pkg and other archives', color: '#C58AF9', reclaimable: false},
+  {id: 'trash', name: 'Trash', description: 'Files waiting in the Trash', color: '#E8817A', reclaimable: true},
+  {id: 'logs', name: 'Logs', description: 'Diagnostic and log files', color: '#B07FD0', reclaimable: true},
+  {id: 'audio', name: 'Audio', description: 'Music and audio files', color: '#24C1E0', reclaimable: false},
+  {id: 'other', name: 'Other', description: 'Everything else', color: '#3C4043', reclaimable: false},
+]
+
+const g = (path: string, gb: number, files: number): Item =>
+  ({path, name: path.split('/').pop()!, bytes: gb * GB, files, isGroup: files > 1})
+
+const items: Record<string, Item[]> = {
+  developer: [
+    g(`${HOME}/Library/Containers/com.docker.docker`, 21.4, 1204),
+    g(`${HOME}/Library/Developer/Xcode/DerivedData/Weather-hfkq`, 8.7, 48211),
+    g(`${HOME}/Library/Developer/CoreSimulator/Devices`, 6.1, 93412),
+    g('/opt/homebrew', 5.9, 81233),
+    g(`${HOME}/code/storefront/node_modules`, 1.8, 120443),
+    g(`${HOME}/code/landing/node_modules`, 0.9, 64012),
+    g(`${HOME}/.gradle`, 0.8, 9311),
+  ],
+  caches: [
+    g(`${HOME}/Library/Caches/com.spotify.client`, 3.1, 2411),
+    g(`${HOME}/Library/Caches/Homebrew`, 1.9, 312),
+    g(`${HOME}/Library/Caches/Google`, 1.2, 8122),
+    g(`${HOME}/Library/Caches/com.apple.Safari`, 0.6, 1290),
+  ],
+  apps: [
+    g('/Applications/Xcode.app', 11.2, 140221),
+    g('/Applications/Final Cut Pro.app', 4.3, 12010),
+    g('/Applications/Figma.app', 0.6, 410),
+  ],
+  videos: [g(`${HOME}/Movies/wedding-4k.mov`, 7.4, 1), g(`${HOME}/Movies/screen-recording.mov`, 2.2, 1)],
+  downloads: [g(`${HOME}/Downloads/ubuntu-24.04.iso`, 5.8, 1), g(`${HOME}/Downloads/old-project`, 1.1, 3411)],
+  photos: [g(`${HOME}/Pictures/Photos Library.photoslibrary`, 14.6, 31877)],
+}
+
+const sizes: Record<string, [number, number]> = {
+  developer: [56.2, 1_372_187], system: [37.4, 446_173], app_data: [24.1, 189_860], apps: [26.3, 213_069],
+  photos: [14.9, 31_990], caches: [8.9, 143_398], videos: [10.2, 50], downloads: [7.3, 3_421],
+  documents: [2.4, 12_071], archives: [1.6, 123], trash: [1.2, 19], logs: [0.5, 3_721], audio: [0.3, 30], other: [4.8, 20_296],
+}
+
+const categories: CategoryUsage[] = meta.map(m => ({
+  ...m,
+  bytes: sizes[m.id][0] * GB,
+  files: sizes[m.id][1],
+  topItems: items[m.id] ?? [],
+}))
+
+const report = {
+  totalBytes: categories.reduce((s, c) => s + c.bytes, 0),
+  totalFiles: categories.reduce((s, c) => s + c.files, 0),
+  categories,
+  largestFiles: [
+    g(`${HOME}/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw`, 21.1, 1),
+    g(`${HOME}/Movies/wedding-4k.mov`, 7.4, 1),
+    g(`${HOME}/Downloads/ubuntu-24.04.iso`, 5.8, 1),
+    g('/private/var/vm/swapfile0', 2.1, 1),
+    g(`${HOME}/Movies/screen-recording.mov`, 2.2, 1),
+  ],
+}
+
+export const demoOverview: Overview = {
+  diskTotal: 245 * GB, diskFree: 18.4 * GB, hasFullDiskAccess: true, home: HOME,
+  categories: meta,
+}
+
+export const demoResult: ScanResult = {report, errors: 0, durationMs: 31_088, roots: ['/']}
+
+export const demoProgress: ScanProgress = {
+  files: 1_284_551, bytes: 96.3 * GB, errors: 0, currentPath: `${HOME}/Library/Developer/CoreSimulator/Devices/9F2A/data`, done: false,
+}
+
+export const demoPreview: CleanPreview = {
+  totalBytes: 18.9 * GB,
+  targets: [
+    {id: 'user_caches', name: 'App caches', description: 'Temporary files apps rebuild automatically', path: `${HOME}/Library/Caches`, bytes: 6.8 * GB, items: 214},
+    {id: 'user_logs', name: 'Logs', description: 'Old diagnostic and crash logs', path: `${HOME}/Library/Logs`, bytes: 0.4 * GB, items: 38},
+    {id: 'xcode_derived', name: 'Xcode DerivedData', description: 'Build products Xcode regenerates', path: `${HOME}/Library/Developer/Xcode/DerivedData`, bytes: 8.7 * GB, items: 6},
+    {id: 'simulator_cache', name: 'Simulator caches', description: 'iOS Simulator caches', path: `${HOME}/Library/Developer/CoreSimulator/Caches`, bytes: 2.2 * GB, items: 4},
+    {id: 'npm_cache', name: 'npm cache', description: 'Downloaded npm packages', path: `${HOME}/.npm/_cacache`, bytes: 0.8 * GB, items: 3},
+    {id: 'gradle_cache', name: 'Gradle cache', description: 'Downloaded Gradle dependencies and build caches', path: `${HOME}/.gradle/caches`, bytes: 0, items: 0},
+  ],
+}
+
+export const demoCleanResult: CleanResult = {movedBytes: 18.9 * GB, movedItems: 265, failures: []}

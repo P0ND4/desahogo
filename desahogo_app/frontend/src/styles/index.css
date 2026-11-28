@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #131314;
+  --color-surface: #1e1f20;
+  --color-surface-2: #282a2c;
+  --color-line: #333537;
+  --color-text: #e3e3e3;
+  --color-muted: #9aa0a6;
+  --color-blue: #4285f4;
+  --color-purple: #9b72cb;
+  --color-pink: #d96570;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--color-text);
+  background: rgb(19 19 20 / 0.94);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow: hidden;
+}
+
+.gradient-text {
+  background: linear-gradient(90deg, #4285f4, #9b72cb 55%, #d96570);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.gradient-bg {
+  background: linear-gradient(90deg, #4285f4, #9b72cb 55%, #d96570);
+}
+
+.gradient-border {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--color-surface), var(--color-surface)) padding-box,
+    linear-gradient(90deg, #4285f4, #9b72cb, #d96570) border-box;
+}
+
+.glow {
+  box-shadow: 0 0 40px -8px rgb(155 114 203 / 0.55);
+}
+
+.drag {
+  --wails-draggable: drag;
+}
+
+.no-drag {
+  --wails-draggable: no-drag;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 8px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: #3c4043;
+  border-radius: 8px;
+}
+
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spin-slow 2.4s linear infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+.shimmer {
+  background: linear-gradient(90deg, #4285f4, #9b72cb, #d96570, #9b72cb, #4285f4);
+  background-size: 200% 100%;
+  animation: shimmer 2.5s linear infinite;
+}
