@@ -15,6 +15,17 @@ describe('formatBytes', () => {
   })
 })
 
+describe('locale-aware formatting', () => {
+  it('uses the decimal separator of the language', () => {
+    expect(formatBytes(20_440_000_000, 'es')).toBe('20,4 GB')
+    expect(formatBytes(1_500, 'es')).toBe('1,5 KB')
+    expect(formatBytes(123_456_789, 'es')).toBe('123 MB')
+  })
+  it('groups thousands for the language', () => {
+    expect(formatCount(2636408, 'es')).toBe('2.636.408')
+  })
+})
+
 describe('formatCount', () => {
   it('groups thousands', () => {
     expect(formatCount(2636408)).toBe('2,636,408')

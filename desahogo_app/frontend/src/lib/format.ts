@@ -1,7 +1,7 @@
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
 
-/** Formats bytes with decimal (SI) units, as Finder does. */
-export function formatBytes(bytes: number): string {
+/** Formats bytes with decimal (SI) units, as Finder does, in the given locale. */
+export function formatBytes(bytes: number, locale = 'en'): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
   let value = bytes
   let unit = 0
@@ -9,13 +9,17 @@ export function formatBytes(bytes: number): string {
     value /= 1000
     unit++
   }
-  if (unit === 0) return `${Math.round(value)} B`
-  const text = value >= 100 ? Math.round(value).toString() : value.toFixed(1).replace(/\.0$/, '')
+  const digits = unit === 0 || value >= 100 ? 0 : 1
+  const text = new Intl.NumberFormat(locale, {maximumFractionDigits: digits, minimumFractionDigits: 0}).format(value)
   return `${text} ${UNITS[unit]}`
 }
 
-export function formatCount(n: number): string {
-  return new Intl.NumberFormat('en-US').format(n)
+export function formatCount(n: number, locale = 'en'): string {
+  return new Intl.NumberFormat(locale).format(n)
+}
+
+export function formatPercent(fraction: number, locale = 'en'): string {
+  return new Intl.NumberFormat(locale, {style: 'percent', maximumFractionDigits: fraction < 0.1 ? 1 : 0}).format(fraction)
 }
 
 export function percentOf(part: number, total: number): number {
@@ -28,8 +32,8 @@ export function shortenPath(path: string, home: string): string {
   return path
 }
 
-export function formatDuration(ms: number): string {
-  const s = Math.round(ms / 1000)
-  if (s < 60) return `${s}s`
-  return `${Math.floor(s / 60)}m ${s % 60}s`
+/** Splits a duration into minutes and seconds for localized templates. */
+export function durationParts(ms: number): { m: number; s: number } {
+  const total = Math.round(ms / 1000)
+  return {m: Math.floor(total / 60), s: total % 60}
 }
