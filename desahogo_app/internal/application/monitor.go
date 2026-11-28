@@ -1,0 +1,222 @@
+package application
+
+import (
+	"context"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+)
+
+// Notifier shows a system notification built from fixed texts.
+type Notifier interface {
+	Notify(ctx context.Context, title, message string) error
+}
+
+// StatusView is what the menu bar item shows. Labels are already localized.
+type StatusView struct {
+	Visible bool
+	// Title is the free space shown next to the icon.
+	Title string
+	// Warning is true while free space is below the alert threshold.
+	Warning    bool
+	Info       string
+	Open       string
+	QuickClean string
+	Scan       string
+	Quit       string
+}
+
+// StatusPresenter draws the menu bar item. Present must not block.
+type StatusPresenter interface {
+	Present(StatusView)
+}
+
+// SettingsStore persists the user's settings.
+type SettingsStore interface {
+	// Load returns the saved settings, or defaults when there are none.
+	Load() (domain.Settings, error)
+	Save(domain.Settings) error
+}
+
+// Ticker delivers ticks until stopped.
+type Ticker interface {
+	C() <-chan time.Time
+	Stop()
+}
+
+// NewRealTicker adapts time.Ticker to the Ticker port.
+func NewRealTicker(d time.Duration) Ticker { return realTicker{time.NewTicker(d)} }
+
+type realTicker struct{ t *time.Ticker }
+
+func (r realTicker) C() <-chan time.Time { return r.t.C }
+func (r realTicker) Stop()               { r.t.Stop() }
+
+// MonitorDeps groups the collaborators of MonitorService.
+type MonitorDeps struct {
+	Disk      DiskStats
+	Path      string
+	Notifier  Notifier
+	Presenter StatusPresenter
+	Store     SettingsStore
+	NewTicker func(time.Duration) Ticker
+	// RefreshEvery updates the menu bar; CheckEvery evaluates low-space alerts.
+	RefreshEvery time.Duration
+	CheckEvery   time.Duration
+}
+
+// MonitorService keeps the menu bar item current and alerts when free space
+// drops below the user's threshold.
+type MonitorService struct {
+	deps MonitorDeps
+
+	mu          sync.Mutex
+	settings    domain.Settings
+	lang        string
+	alarm       domain.LowSpaceAlarm
+	total, free int64
+	known       bool
+}
+
+// NewMonitorService loads the saved settings, falling back to defaults.
+func NewMonitorService(d MonitorDeps) *MonitorService {
+	if d.Path == "" {
+		d.Path = "/"
+	}
+	if d.NewTicker == nil {
+		d.NewTicker = NewRealTicker
+	}
+	if d.RefreshEvery <= 0 {
+		d.RefreshEvery = time.Minute
+	}
+	if d.CheckEvery <= 0 {
+		d.CheckEvery = 5 * time.Minute
+	}
+	s, err := d.Store.Load()
+	if err != nil {
+		s = domain.DefaultSettings()
+	}
+	return &MonitorService{deps: d, settings: s.Normalized(), lang: "en"}
+}
+
+// Settings returns the current settings.
+func (m *MonitorService) Settings() domain.Settings {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.settings
+}
+
+// SaveSettings clamps, persists and applies new settings right away. On a
+// store error the previous settings stay in effect.
+func (m *MonitorService) SaveSettings(ctx context.Context, s domain.Settings) (domain.Settings, error) {
+	s = s.Normalized()
+	if err := m.deps.Store.Save(s); err != nil {
+		return m.Settings(), err
+	}
+	m.mu.Lock()
+	m.settings = s
+	m.mu.Unlock()
+	m.Check(ctx)
+	return s, nil
+}
+
+// SetLanguage localizes the menu bar item and future alerts.
+func (m *MonitorService) SetLanguage(lang string) {
+	m.mu.Lock()
+	m.lang = lang
+	m.mu.Unlock()
+	m.present()
+}
+
+// Refresh reads free space and updates the menu bar item.
+func (m *MonitorService) Refresh() {
+	m.read()
+	m.present()
+}
+
+// Check reads free space, alerts on a new crossing below the threshold and
+// updates the menu bar item.
+func (m *MonitorService) Check(ctx context.Context) {
+	m.read()
+	m.mu.Lock()
+	notify := m.known && m.alarm.Observe(m.free, m.settings)
+	free, lang := m.free, m.lang
+	m.mu.Unlock()
+	if notify {
+		txt := monitorTexts(lang)
+		_ = m.deps.Notifier.Notify(ctx, txt.AlertTitle, fill(txt.AlertBody, free, 0, lang))
+	}
+	m.present()
+}
+
+// TestAlert sends a sample notification so the user can see what alerts look like.
+func (m *MonitorService) TestAlert(ctx context.Context) error {
+	m.read()
+	m.mu.Lock()
+	free, lang := m.free, m.lang
+	m.mu.Unlock()
+	txt := monitorTexts(lang)
+	return m.deps.Notifier.Notify(ctx, txt.AlertTitle, fill(txt.TestBody, free, 0, lang))
+}
+
+// Run checks at startup, then refreshes and checks on their intervals until ctx ends.
+func (m *MonitorService) Run(ctx context.Context) {
+	m.Check(ctx)
+	refresh := m.deps.NewTicker(m.deps.RefreshEvery)
+	defer refresh.Stop()
+	check := m.deps.NewTicker(m.deps.CheckEvery)
+	defer check.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-refresh.C():
+			m.Refresh()
+		case <-check.C():
+			m.Check(ctx)
+		}
+	}
+}
+
+// read stores the latest disk usage; a failed read keeps the previous values.
+func (m *MonitorService) read() {
+	total, free, err := m.deps.Disk.Usage(m.deps.Path)
+	if err != nil {
+		return
+	}
+	m.mu.Lock()
+	m.total, m.free, m.known = total, free, true
+	m.mu.Unlock()
+}
+
+func (m *MonitorService) present() {
+	m.mu.Lock()
+	s, lang, total, free, known := m.settings, m.lang, m.total, m.free, m.known
+	m.mu.Unlock()
+	txt := monitorTexts(lang)
+	v := StatusView{
+		Visible: s.StatusItemVisible(), Open: txt.Open, QuickClean: txt.QuickClean, Scan: txt.Scan, Quit: txt.Quit,
+	}
+	if known {
+		v.Title = domain.FormatBytes(free, lang)
+		v.Info = fill(txt.FreeOf, free, total, lang)
+		if domain.IsLowSpace(free, s) {
+			v.Warning = true
+			v.Title = warningGlyph + " " + v.Title
+		}
+	}
+	m.deps.Presenter.Present(v)
+}
+
+// warningGlyph marks the menu bar title while space is low (text presentation).
+const warningGlyph = "⚠︎"
+
+// fill replaces {free} and {total} in a fixed template with formatted sizes.
+func fill(template string, free, total int64, lang string) string {
+	return strings.NewReplacer(
+		"{free}", domain.FormatBytes(free, lang),
+		"{total}", domain.FormatBytes(total, lang),
+	).Replace(template)
+}
