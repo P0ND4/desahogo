@@ -1,6 +1,7 @@
 package execrun
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"path/filepath"
@@ -154,5 +155,31 @@ func TestThirdPartyToolsStillUseTheSearchPath(t *testing.T) {
 		if got, err := r.LookPath(n); err != nil || got != filepath.Join(dir, n) {
 			t.Errorf("LookPath(%q) = %q, %v", n, got, err)
 		}
+	}
+}
+
+func TestLimitedBufferMarksTruncatedOutput(t *testing.T) {
+	var b limitedBuffer
+	big := bytes.Repeat([]byte("x"), maxOutput+10)
+	if n, err := b.Write(big); err != nil || n != len(big) {
+		t.Fatalf("Write = %d, %v", n, err)
+	}
+	got := b.String()
+	if !strings.HasSuffix(got, truncatedMarker) {
+		t.Fatalf("truncated output must end with %q", truncatedMarker)
+	}
+	if len(got) != maxOutput+len(truncatedMarker) {
+		t.Fatalf("len = %d, want %d", len(got), maxOutput+len(truncatedMarker))
+	}
+	var full limitedBuffer
+	_, _ = full.Write(bytes.Repeat([]byte("y"), maxOutput))
+	_, _ = full.Write([]byte("z"))
+	if !strings.HasSuffix(full.String(), truncatedMarker) {
+		t.Fatalf("a write into a full buffer must mark it truncated")
+	}
+	var small limitedBuffer
+	_, _ = small.Write([]byte("hello"))
+	if small.String() != "hello" {
+		t.Fatalf("untruncated output changed: %q", small.String())
 	}
 }
