@@ -16,6 +16,7 @@ import (
 	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/appinfo"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/autocleanlog"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/execrun"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/filehash"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/fswalk"
@@ -91,15 +92,33 @@ func main() {
 		Home:     home,
 		Now:      time.Now,
 	})
-	monitor := application.NewMonitorService(application.MonitorDeps{
+	clean := application.NewQuickCleanService(home, bin, meter)
+	notifier := macos.Notifier{Runner: runner}
+	guard := &application.ActivityGuard{}
+	// The automatic cleanup reads its settings and language from the monitor,
+	// which ticks it; it only ever moves allowed sources to the Trash.
+	var monitor *application.MonitorService
+	autoClean := application.NewAutoCleanService(application.AutoCleanDeps{
+		Settings: func() domain.AutoCleanSettings { return monitor.Settings().AutoClean },
+		Store:    autocleanlog.Store{Path: autocleanlog.DefaultPath(home)},
+		Quick:    clean,
+		Recs:     recommendations,
+		Guard:    guard,
+		Notifier: notifier,
+		Language: func() string { return monitor.Language() },
+		Refresh:  func() { monitor.Refresh() },
+		Now:      time.Now,
+	})
+	monitor = application.NewMonitorService(application.MonitorDeps{
 		Disk:         macos.DiskStats{},
 		Path:         "/",
-		Notifier:     macos.Notifier{Runner: runner},
+		Notifier:     notifier,
 		Presenter:    macos.StatusItem{},
 		Store:        settingsfile.Store{Path: settingsfile.DefaultPath(home)},
 		RefreshEvery: time.Minute,
 		CheckEvery:   5 * time.Minute,
 		Sampler:      history,
+		AutoClean:    autoClean,
 	})
 	app := desktop.New(desktop.Deps{
 		Home:             home,
@@ -107,7 +126,9 @@ func main() {
 		Scan:             application.NewScanService(walker, classifier, topItems, time.Now).WithSpaceMap(spaceMap).WithHistory(history),
 		SpaceMap:         spaceMap,
 		History:          history,
-		Clean:            application.NewQuickCleanService(home, bin, meter),
+		Clean:            clean,
+		AutoClean:        autoClean,
+		Guard:            guard,
 		Recommendations:  recommendations,
 		Duplicates:       duplicates,
 		Uninstaller:      uninstaller,
