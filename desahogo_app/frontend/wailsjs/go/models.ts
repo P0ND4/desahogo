@@ -102,6 +102,151 @@ export namespace application {
 		    return a;
 		}
 	}
+	export class RecommendationItem {
+	    path: string;
+	    name: string;
+	    bytes: number;
+	    modifiedMs: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RecommendationItem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.name = source["name"];
+	        this.bytes = source["bytes"];
+	        this.modifiedMs = source["modifiedMs"];
+	    }
+	}
+	export class Recommendation {
+	    id: string;
+	    kind: string;
+	    bytes: number;
+	    items: RecommendationItem[];
+	    commands: string[];
+	    permanent: boolean;
+	    needsAdmin: boolean;
+	    available: boolean;
+	    actionable: boolean;
+	    reason: string;
+	    detail: string;
+	    snapshots: string[];
+	    purgeableBytes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Recommendation(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.kind = source["kind"];
+	        this.bytes = source["bytes"];
+	        this.items = this.convertValues(source["items"], RecommendationItem);
+	        this.commands = source["commands"];
+	        this.permanent = source["permanent"];
+	        this.needsAdmin = source["needsAdmin"];
+	        this.available = source["available"];
+	        this.actionable = source["actionable"];
+	        this.reason = source["reason"];
+	        this.detail = source["detail"];
+	        this.snapshots = source["snapshots"];
+	        this.purgeableBytes = source["purgeableBytes"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class RecommendationResult {
+	    freedBytes: number;
+	    items: number;
+	    failures: CleanFailure[];
+	    ran: string[];
+	    usedAdmin: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new RecommendationResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.freedBytes = source["freedBytes"];
+	        this.items = source["items"];
+	        this.failures = this.convertValues(source["failures"], CleanFailure);
+	        this.ran = source["ran"];
+	        this.usedAdmin = source["usedAdmin"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class RecommendationsReport {
+	    recommendations: Recommendation[];
+	    totalBytes: number;
+	    analyzedAtMs: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RecommendationsReport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.recommendations = this.convertValues(source["recommendations"], Recommendation);
+	        this.totalBytes = source["totalBytes"];
+	        this.analyzedAtMs = source["analyzedAtMs"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 
 }
 
