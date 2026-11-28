@@ -49,6 +49,13 @@ type Deps struct {
 	EnableFullScreen func()
 	// Emit sends an event to the frontend. Optional: defaults to the Wails runtime.
 	Emit func(name string, data ...interface{})
+	// Monitor drives the menu bar item, low-space alerts and settings. Optional.
+	Monitor *application.MonitorService
+	// SetHideOnClose makes closing the window hide the app instead of quitting. Optional.
+	SetHideOnClose func(hide bool)
+	// ShowWindow and Quit default to the Wails runtime; tests replace them.
+	ShowWindow func()
+	Quit       func()
 }
 
 // App is bound to the frontend; each exported method becomes a JS function.
@@ -66,8 +73,15 @@ type App struct {
 // New creates the bound application.
 func New(d Deps) *App { return &App{deps: d} }
 
-// Startup stores the Wails context. Wired to options.App.OnStartup.
-func (a *App) Startup(ctx context.Context) { a.ctx = ctx }
+// Startup stores the Wails context and starts the free space monitor.
+// Wired to options.App.OnStartup.
+func (a *App) Startup(ctx context.Context) {
+	a.ctx = ctx
+	if a.deps.Monitor != nil {
+		a.applyWindowSettings(a.deps.Monitor.Settings())
+		go a.deps.Monitor.Run(ctx)
+	}
+}
 
 // DomReady runs once the window and UI exist. Wired to options.App.OnDomReady.
 func (a *App) DomReady(context.Context) {
@@ -141,6 +155,7 @@ func (a *App) PreviewQuickClean() (application.CleanPreview, error) {
 
 // RunQuickClean moves the selected targets' contents to the Trash.
 func (a *App) RunQuickClean(targetIDs []string) (application.CleanResult, error) {
+	defer a.refreshStatus()
 	return a.deps.Clean.Run(a.ctx, targetIDs)
 }
 
@@ -150,11 +165,15 @@ func (a *App) MoveToTrash(path string) error {
 		return err
 	}
 	a.forgetInSpaceMap(path)
+	a.refreshStatus()
 	return nil
 }
 
 // EmptyTrash permanently deletes the Trash contents.
-func (a *App) EmptyTrash() error { return a.deps.Clean.EmptyTrash() }
+func (a *App) EmptyTrash() error {
+	defer a.refreshStatus()
+	return a.deps.Clean.EmptyTrash()
+}
 
 // RevealInFinder shows a path in Finder.
 func (a *App) RevealInFinder(path string) error { return a.deps.Reveal(path) }

@@ -32,5 +32,6 @@ func (a *App) ApplyRecommendation(id string, paths []string) (application.Recomm
 	if a.deps.Recommendations == nil {
 		return application.RecommendationResult{}, ErrRecommendationsDisabled
 	}
+	defer a.refreshStatus()
 	return a.deps.Recommendations.Apply(a.context(), id, paths)
 }

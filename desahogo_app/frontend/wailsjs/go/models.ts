@@ -631,6 +631,24 @@ export namespace domain {
 	        this.reclaimable = source["reclaimable"];
 	    }
 	}
+	export class Settings {
+	    thresholdGB: number;
+	    alertsEnabled: boolean;
+	    showInMenuBar: boolean;
+	    keepInMenuBar: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Settings(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.thresholdGB = source["thresholdGB"];
+	        this.alertsEnabled = source["alertsEnabled"];
+	        this.showInMenuBar = source["showInMenuBar"];
+	        this.keepInMenuBar = source["keepInMenuBar"];
+	    }
+	}
 
 }
 
