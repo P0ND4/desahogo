@@ -1,14 +1,14 @@
 import {useCallback, useState} from 'react'
-import {backend, errorMessage} from '../lib/backend'
+import {backend, demoInitial, errorMessage} from '../lib/backend'
 import type {CleanPreview, CleanResult} from '../lib/types'
 import type {CleanPhase} from '../components/organisms/QuickCleanDialog'
 
 export function useQuickClean(onCleaned: () => void) {
-  const [open, setOpen] = useState(false)
-  const [phase, setPhase] = useState<CleanPhase>('loading')
+  const [open, setOpen] = useState(demoInitial.cleanResult !== null)
+  const [phase, setPhase] = useState<CleanPhase>(demoInitial.cleanResult ? 'done' : 'loading')
   const [preview, setPreview] = useState<CleanPreview | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [result, setResult] = useState<CleanResult | null>(null)
+  const [result, setResult] = useState<CleanResult | null>(demoInitial.cleanResult)
   const [error, setError] = useState<string | null>(null)
 
   const show = useCallback(async () => {

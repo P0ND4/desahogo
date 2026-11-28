@@ -86,7 +86,15 @@ export const demoResult: ScanResult = {report, errors: 0, durationMs: 31_088, ro
 
 export const demoProgress: ScanProgress = {
   files: 1_284_551, bytes: 96.3 * GB, errors: 0, currentPath: `${HOME}/Library/Developer/CoreSimulator/Devices/9F2A/data`, done: false,
+  categories: [
+    {id: 'developer', bytes: 31.2 * GB}, {id: 'system', bytes: 22.8 * GB}, {id: 'apps', bytes: 17.5 * GB},
+    {id: 'app_data', bytes: 11.9 * GB}, {id: 'caches', bytes: 6.1 * GB}, {id: 'photos', bytes: 4.2 * GB},
+    {id: 'downloads', bytes: 1.6 * GB}, {id: 'logs', bytes: 0.4 * GB},
+  ],
 }
+
+/** Pretend the demo scan started a while ago, so elapsed time and speed look real. */
+export const demoScanStartedAgoMs = 14_000
 
 export const demoPreview: CleanPreview = {
   totalBytes: 18.9 * GB,
@@ -100,4 +108,10 @@ export const demoPreview: CleanPreview = {
   ],
 }
 
-export const demoCleanResult: CleanResult = {movedBytes: 18.9 * GB, movedItems: 265, failures: []}
+export const demoCleanResult: CleanResult = {
+  movedBytes: 18.9 * GB, movedItems: 265,
+  failures: [
+    {path: `${HOME}/Library/Caches/com.apple.Safari`, reason: 'Operation not permitted'},
+    {path: `${HOME}/Library/Caches/com.spotify.client`, reason: 'The file is in use'},
+  ],
+}

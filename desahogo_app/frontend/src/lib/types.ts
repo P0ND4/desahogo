@@ -38,12 +38,19 @@ export interface ScanResult {
   roots: string[]
 }
 
+export interface CategoryBytes {
+  id: CategoryID
+  bytes: number
+}
+
 export interface ScanProgress {
   files: number
   bytes: number
   errors: number
   currentPath: string
   done: boolean
+  /** Running size per category, largest first. */
+  categories: CategoryBytes[]
 }
 
 export interface Overview {
