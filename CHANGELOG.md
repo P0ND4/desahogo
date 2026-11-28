@@ -7,6 +7,19 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Open at login** in Settings (off by default): Desahogo starts hidden in the menu bar when you log in,
+  through a per-user LaunchAgent (`~/Library/LaunchAgents/io.github.p0nd4.desahogo.plist`) that is updated
+  if the app moves and removed when you turn the option off.
+
+### Changed
+
+- **Closing the window keeps Desahogo running in the menu bar**, now on by default, also for existing
+  installs. While the window is closed there is no Dock icon and alerts, the monitor and the automatic
+  cleanup keep working; open it again from the menu bar item, the Dock or Finder. Quit Desahogo from the
+  menu bar item or with ⌘Q. Turning the option off in Settings is remembered.
+
 ## [0.4.0] - 2026-11-28
 
 Forgotten projects, more developer detectors, growth history, automatic cleanup, move to an external drive and a command-line tool.

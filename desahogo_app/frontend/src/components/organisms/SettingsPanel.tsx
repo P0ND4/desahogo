@@ -110,7 +110,11 @@ export function SettingsPanel(p: SettingsPanelProps) {
             <SettingRow title={t('settings.keepInMenuBar')} hint={t('settings.keepInMenuBarHint')}
                         control={<Switch checked={s.keepInMenuBar} label={t('settings.keepInMenuBar')}
                                          onChange={() => p.onChange('keepInMenuBar', !s.keepInMenuBar)}/>}/>
+            <SettingRow title={t('settings.openAtLogin')} hint={t('settings.openAtLoginHint')}
+                        control={<Switch checked={s.openAtLogin} label={t('settings.openAtLogin')}
+                                         onChange={() => p.onChange('openAtLogin', !s.openAtLogin)}/>}/>
           </div>
+          <p className="text-xs text-muted mt-2 leading-snug">{t('settings.quitHint')}</p>
         </Card>
         <Card icon="globe" title={t('settings.languageTitle')}>
           <SettingRow title={t('app.language')} hint={t('settings.languageHint')}
