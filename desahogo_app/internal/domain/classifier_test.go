@@ -46,7 +46,7 @@ func TestClassifierAssignsCategoryAndGroup(t *testing.T) {
 		{"android sdk is developer", "/Users/ana/Library/Android/sdk/platforms/x.jar", domain.CategoryDeveloper, "/Users/ana/Library/Android/sdk"},
 		{"hidden tool folders are app data", "/Users/ana/.vscode/extensions/x/a.js", domain.CategoryAppData, "/Users/ana/.vscode"},
 		{"hidden file in home is app data", "/Users/ana/.zsh_history", domain.CategoryAppData, "/Users/ana/.zsh_history"},
-		{"unknown user file","/Users/ana/notes.weird", domain.CategoryOther, "/Users/ana/notes.weird"},
+		{"unknown user file", "/Users/ana/notes.weird", domain.CategoryOther, "/Users/ana/notes.weird"},
 	}
 
 	for _, tc := range cases {
