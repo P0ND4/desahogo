@@ -79,6 +79,46 @@ export namespace application {
 		}
 	}
 	
+	export class AutoCleanStatus {
+	    enabled: boolean;
+	    running: boolean;
+	    nextRunMs: number;
+	    lastRunMs: number;
+	    runs: domain.AutoCleanRun[];
+	    sources: domain.AutoCleanSource[];
+	
+	    static createFrom(source: any = {}) {
+	        return new AutoCleanStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.running = source["running"];
+	        this.nextRunMs = source["nextRunMs"];
+	        this.lastRunMs = source["lastRunMs"];
+	        this.runs = this.convertValues(source["runs"], domain.AutoCleanRun);
+	        this.sources = this.convertValues(source["sources"], domain.AutoCleanSource);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class CleanFailure {
 	    path: string;
 	    reason: string;
@@ -661,6 +701,107 @@ export namespace desktop {
 
 export namespace domain {
 	
+	export class AutoCleanSourceResult {
+	    id: string;
+	    freedBytes: number;
+	    items: number;
+	    failures: number;
+	    skipped: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AutoCleanSourceResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.freedBytes = source["freedBytes"];
+	        this.items = source["items"];
+	        this.failures = source["failures"];
+	        this.skipped = source["skipped"];
+	    }
+	}
+	export class AutoCleanRun {
+	    atMs: number;
+	    trigger: string;
+	    freedBytes: number;
+	    items: number;
+	    failures: number;
+	    sources: AutoCleanSourceResult[];
+	
+	    static createFrom(source: any = {}) {
+	        return new AutoCleanRun(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.atMs = source["atMs"];
+	        this.trigger = source["trigger"];
+	        this.freedBytes = source["freedBytes"];
+	        this.items = source["items"];
+	        this.failures = source["failures"];
+	        this.sources = this.convertValues(source["sources"], AutoCleanSourceResult);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class AutoCleanSettings {
+	    enabled: boolean;
+	    frequency: string;
+	    weekday: number;
+	    day: number;
+	    hour: number;
+	    minute: number;
+	    sources: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new AutoCleanSettings(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.frequency = source["frequency"];
+	        this.weekday = source["weekday"];
+	        this.day = source["day"];
+	        this.hour = source["hour"];
+	        this.minute = source["minute"];
+	        this.sources = source["sources"];
+	    }
+	}
+	export class AutoCleanSource {
+	    id: string;
+	    kind: string;
+	    default: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new AutoCleanSource(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.kind = source["kind"];
+	        this.default = source["default"];
+	    }
+	}
+	
 	export class Category {
 	    id: string;
 	    name: string;
@@ -848,6 +989,7 @@ export namespace domain {
 	    alertsEnabled: boolean;
 	    showInMenuBar: boolean;
 	    keepInMenuBar: boolean;
+	    autoClean: AutoCleanSettings;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -859,7 +1001,26 @@ export namespace domain {
 	        this.alertsEnabled = source["alertsEnabled"];
 	        this.showInMenuBar = source["showInMenuBar"];
 	        this.keepInMenuBar = source["keepInMenuBar"];
+	        this.autoClean = this.convertValues(source["autoClean"], AutoCleanSettings);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }

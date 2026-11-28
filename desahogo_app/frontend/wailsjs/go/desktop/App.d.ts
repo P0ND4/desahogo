@@ -18,6 +18,8 @@ export function ExploreFolder(arg1:string):Promise<application.SpaceFolder>;
 
 export function GetAppLeftovers(arg1:string):Promise<application.AppDetail>;
 
+export function GetAutoCleanStatus():Promise<application.AutoCleanStatus>;
+
 export function GetHistory():Promise<application.HistoryOverview>;
 
 export function GetOverview():Promise<desktop.Overview>;
@@ -37,6 +39,8 @@ export function OpenFullDiskAccessSettings():Promise<void>;
 export function PreviewQuickClean():Promise<application.CleanPreview>;
 
 export function RevealInFinder(arg1:string):Promise<void>;
+
+export function RunAutoCleanNow():Promise<domain.AutoCleanRun>;
 
 export function RunQuickClean(arg1:Array<string>):Promise<application.CleanResult>;
 
