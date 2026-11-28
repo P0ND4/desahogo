@@ -1,7 +1,7 @@
 import {useEffect} from 'react'
 import {sectionForShortcut, type SectionId} from '../lib/navigation'
 
-/** Cmd+1…Cmd+6 switch sections. */
+/** Cmd+1…Cmd+7 switch sections, in sidebar order. */
 export function useSectionShortcuts(onSection: (id: SectionId) => void) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

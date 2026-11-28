@@ -1,7 +1,7 @@
 // Pure app navigation model: section ids, URL parsing and keyboard shortcuts. No React here.
 
-/** Sidebar sections, in display order. Cmd+1…Cmd+6 follow this order. */
-export const SECTIONS = ['overview', 'recommendations', 'spaceMap', 'duplicates', 'uninstaller', 'settings'] as const
+/** Sidebar sections, in display order. Cmd+1…Cmd+7 follow this order. */
+export const SECTIONS = ['overview', 'recommendations', 'spaceMap', 'history', 'duplicates', 'uninstaller', 'settings'] as const
 
 export type SectionId = (typeof SECTIONS)[number]
 
