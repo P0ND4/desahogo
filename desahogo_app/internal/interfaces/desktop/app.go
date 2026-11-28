@@ -1,0 +1,140 @@
+// Package desktop exposes Desahogo's use cases to the Wails frontend.
+package desktop
+
+import (
+	"context"
+	"errors"
+	"sync"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+)
+
+// Event names emitted to the frontend.
+const (
+	EventScanProgress = "scan:progress"
+	EventScanDone     = "scan:done"
+	EventScanError    = "scan:error"
+)
+
+// ErrScanRunning is returned when a scan is requested while one is running.
+var ErrScanRunning = errors.New("a scan is already running")
+
+// Overview is the data the dashboard needs before scanning.
+type Overview struct {
+	DiskTotal         int64             `json:"diskTotal"`
+	DiskFree          int64             `json:"diskFree"`
+	HasFullDiskAccess bool              `json:"hasFullDiskAccess"`
+	Home              string            `json:"home"`
+	Categories        []domain.Category `json:"categories"`
+}
+
+// Deps groups the collaborators of App.
+type Deps struct {
+	Home        string
+	Roots       []string
+	Scan        *application.ScanService
+	Clean       *application.QuickCleanService
+	Disk        application.DiskStats
+	Permissions application.Permissions
+	Reveal      func(path string) error
+}
+
+// App is bound to the frontend; each exported method becomes a JS function.
+type App struct {
+	ctx  context.Context
+	deps Deps
+
+	mu     sync.Mutex
+	cancel context.CancelFunc
+}
+
+// New creates the bound application.
+func New(d Deps) *App { return &App{deps: d} }
+
+// Startup stores the Wails context. Wired to options.App.OnStartup.
+func (a *App) Startup(ctx context.Context) { a.ctx = ctx }
+
+// GetOverview returns disk capacity and permission status.
+func (a *App) GetOverview() (Overview, error) {
+	total, free, err := a.deps.Disk.Usage("/")
+	if err != nil {
+		return Overview{}, err
+	}
+	return Overview{
+		DiskTotal:         total,
+		DiskFree:          free,
+		HasFullDiskAccess: a.deps.Permissions.HasFullDiskAccess(),
+		Home:              a.deps.Home,
+		Categories:        domain.AllCategories(),
+	}, nil
+}
+
+// StartScan scans the whole disk in the background, emitting progress events.
+func (a *App) StartScan() error {
+	a.mu.Lock()
+	if a.cancel != nil {
+		a.mu.Unlock()
+		return ErrScanRunning
+	}
+	ctx, cancel := context.WithCancel(a.ctx)
+	a.cancel = cancel
+	a.mu.Unlock()
+
+	go func() {
+		defer a.finishScan()
+		res, err := a.deps.Scan.Scan(ctx, a.deps.Roots, func(p application.ScanProgress) {
+			runtime.EventsEmit(a.ctx, EventScanProgress, p)
+		})
+		if err != nil {
+			runtime.EventsEmit(a.ctx, EventScanError, err.Error())
+			return
+		}
+		runtime.EventsEmit(a.ctx, EventScanDone, res)
+	}()
+	return nil
+}
+
+// CancelScan stops the running scan, if any.
+func (a *App) CancelScan() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.cancel != nil {
+		a.cancel()
+	}
+}
+
+func (a *App) finishScan() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.cancel != nil {
+		a.cancel()
+		a.cancel = nil
+	}
+}
+
+// PreviewQuickClean measures what quick clean would move to the Trash.
+func (a *App) PreviewQuickClean() (application.CleanPreview, error) {
+	return a.deps.Clean.Preview(a.ctx)
+}
+
+// RunQuickClean moves the selected targets' contents to the Trash.
+func (a *App) RunQuickClean(targetIDs []string) (application.CleanResult, error) {
+	return a.deps.Clean.Run(a.ctx, targetIDs)
+}
+
+// MoveToTrash moves one item chosen by the user to the Trash.
+func (a *App) MoveToTrash(path string) error { return a.deps.Clean.MoveToTrash(path) }
+
+// EmptyTrash permanently deletes the Trash contents.
+func (a *App) EmptyTrash() error { return a.deps.Clean.EmptyTrash() }
+
+// RevealInFinder shows a path in Finder.
+func (a *App) RevealInFinder(path string) error { return a.deps.Reveal(path) }
+
+// OpenFullDiskAccessSettings opens the macOS privacy pane.
+func (a *App) OpenFullDiskAccessSettings() error {
+	return a.deps.Permissions.OpenFullDiskAccessSettings()
+}

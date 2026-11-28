@@ -1,0 +1,6 @@
+.DS_Store
+.codegraph/
+.env
+desahogo_app/build/bin/
+desahogo_app/frontend/node_modules/
+desahogo_app/frontend/dist/
