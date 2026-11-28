@@ -19,6 +19,7 @@ import {RecommendationsContainer} from './RecommendationsContainer'
 import {DuplicatesContainer} from './DuplicatesContainer'
 import {UninstallerContainer} from './UninstallerContainer'
 import {SpaceMapContainer} from './SpaceMapContainer'
+import {SettingsContainer} from './SettingsContainer'
 
 const SIDEBAR_ITEMS: readonly SidebarItem[] = [
   {id: 'overview', icon: 'home'},
@@ -39,6 +40,15 @@ export function AppContainer() {
   const [toast, setToast] = useState<ToastMessage | null>(null)
 
   useSectionShortcuts(setSection)
+
+  // Menu bar item actions: the backend already brought the window to the front.
+  const {show: showQuickClean} = clean
+  const {start: startScan, status: scanStatus} = scan
+  useEffect(() => backend.onTrayQuickClean(() => void showQuickClean()), [showQuickClean])
+  useEffect(() => backend.onTrayScan(() => {
+    setSection('overview')
+    if (scanStatus !== 'scanning') void startScan()
+  }), [startScan, scanStatus])
 
   useEffect(() => {
     if (demoScene === 'clean') void clean.show()
@@ -94,8 +104,8 @@ export function AppContainer() {
             {t('placeholder.goToOverview')}
           </Button>,
         })
-      default:
-        return placeholder(t(`placeholder.${section}`))
+      case 'settings':
+        return <SettingsContainer overview={overview} notify={notify}/>
     }
   })()
 
