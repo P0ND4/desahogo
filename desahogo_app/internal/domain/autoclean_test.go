@@ -229,3 +229,53 @@ func TestAutoCleanLogKeepsTheNewestRuns(t *testing.T) {
 		t.Fatalf("runs kept: %d, first %d", len(l.Runs), l.Runs[0].AtMs)
 	}
 }
+
+func TestAutoCleanNeverAllowsUserContentCommandsOrLookalikeIDs(t *testing.T) {
+	bad := []string{"docker_prune", "brew_cleanup", "simulators_unavailable", "xcode_archives", "old_downloads",
+		"large_old_files", "time_machine_snapshots", "simulator_runtimes", "android_emulators", "ollama_models",
+		"lmstudio_models", "conda_clean", "duplicates", "", "../user_caches", "USER_CACHES", "user_caches ", "trash"}
+	for _, id := range bad {
+		if _, ok := AutoCleanSourceByID(id); ok {
+			t.Errorf("%q is allowed", id)
+		}
+	}
+	s := AutoCleanSettings{Enabled: true, Sources: append(bad, "user_caches", "user_caches")}.Normalized()
+	if len(s.Sources) != 1 || s.Sources[0] != "user_caches" {
+		t.Fatalf("normalized sources = %v, want [user_caches]", s.Sources)
+	}
+	for _, src := range AutoCleanSources() {
+		if src.Kind == SourceRecommendation && (KindOf(RecommendationID(src.ID)) != KindTrash || HasItemCommands(RecommendationID(src.ID))) {
+			t.Errorf("%s does not only move items to the Trash", src.ID)
+		}
+	}
+}
+
+func TestAutoCleanRunsOncePerPeriodAndCatchesUpOnlyWithinTheWindow(t *testing.T) {
+	loc := time.FixedZone("x", 0)
+	weekly := AutoCleanSettings{Enabled: true, Frequency: AutoCleanWeekly, Weekday: 0, Hour: 10}
+	sunday := time.Date(2026, 11, 29, 10, 0, 0, 0, loc)
+	armed := sunday.Add(-30 * 24 * time.Hour)
+	if AutoCleanDue(weekly, sunday.Add(-7*24*time.Hour+time.Minute), armed, sunday.Add(-time.Minute)) {
+		t.Fatal("due before the scheduled time")
+	}
+	if !AutoCleanDue(weekly, time.Time{}, armed, sunday) {
+		t.Fatal("not due at the scheduled time")
+	}
+	if AutoCleanDue(weekly, sunday.Add(time.Minute), armed, sunday.Add(time.Hour)) {
+		t.Fatal("due twice in the same period")
+	}
+	if AutoCleanDue(weekly, time.Time{}, sunday.Add(time.Second), sunday.Add(time.Hour)) {
+		t.Fatal("due for a time before the schedule was armed")
+	}
+	monthly := AutoCleanSettings{Enabled: true, Frequency: AutoCleanMonthly, Day: 1, Hour: 10}
+	longAgo := armed.Add(-90 * 24 * time.Hour)
+	if AutoCleanDue(monthly, time.Time{}, longAgo, time.Date(2026, 11, 9, 10, 0, 1, 0, loc)) {
+		t.Fatal("caught up a run missed by more than the catch-up window")
+	}
+	if !AutoCleanDue(monthly, time.Time{}, longAgo, time.Date(2026, 11, 7, 10, 0, 0, 0, loc)) {
+		t.Fatal("did not catch up a run missed within the window")
+	}
+	// Tampered settings never panic.
+	_ = AutoCleanDue(AutoCleanSettings{Enabled: true, Frequency: "bogus", Weekday: 99, Day: -5, Hour: 99, Minute: -1},
+		time.Time{}, time.Time{}, sunday)
+}
