@@ -5,6 +5,8 @@ import {desktop} from '../models';
 
 export function ApplyRecommendation(arg1:string,arg2:Array<string>):Promise<application.RecommendationResult>;
 
+export function CancelDuplicateScan():Promise<void>;
+
 export function CancelScan():Promise<void>;
 
 export function EmptyTrash():Promise<void>;
@@ -25,6 +27,10 @@ export function RunQuickClean(arg1:Array<string>):Promise<application.CleanResul
 
 export function SetLanguage(arg1:string):Promise<void>;
 
+export function StartDuplicateScan():Promise<void>;
+
 export function StartScan():Promise<void>;
 
 export function ToggleFullScreen():Promise<void>;
+
+export function TrashDuplicates(arg1:Array<string>):Promise<application.DuplicatesTrashResult>;

@@ -102,6 +102,142 @@ export namespace application {
 		    return a;
 		}
 	}
+	export class DuplicateFile {
+	    path: string;
+	    bytes: number;
+	    modifiedMs: number;
+	    keep: boolean;
+	    cloned: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new DuplicateFile(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.bytes = source["bytes"];
+	        this.modifiedMs = source["modifiedMs"];
+	        this.keep = source["keep"];
+	        this.cloned = source["cloned"];
+	    }
+	}
+	export class DuplicateGroup {
+	    id: string;
+	    bytes: number;
+	    wastedBytes: number;
+	    files: DuplicateFile[];
+	    cloned: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new DuplicateGroup(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.bytes = source["bytes"];
+	        this.wastedBytes = source["wastedBytes"];
+	        this.files = this.convertValues(source["files"], DuplicateFile);
+	        this.cloned = source["cloned"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class DuplicatesReport {
+	    groups: DuplicateGroup[];
+	    totalWastedBytes: number;
+	    filesExamined: number;
+	    errors: number;
+	    durationMs: number;
+	    scannedAtMs: number;
+	    cloneAware: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new DuplicatesReport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.groups = this.convertValues(source["groups"], DuplicateGroup);
+	        this.totalWastedBytes = source["totalWastedBytes"];
+	        this.filesExamined = source["filesExamined"];
+	        this.errors = source["errors"];
+	        this.durationMs = source["durationMs"];
+	        this.scannedAtMs = source["scannedAtMs"];
+	        this.cloneAware = source["cloneAware"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class DuplicatesTrashResult {
+	    movedBytes: number;
+	    movedItems: number;
+	    failures: CleanFailure[];
+	    report: DuplicatesReport;
+	
+	    static createFrom(source: any = {}) {
+	        return new DuplicatesTrashResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.movedBytes = source["movedBytes"];
+	        this.movedItems = source["movedItems"];
+	        this.failures = this.convertValues(source["failures"], CleanFailure);
+	        this.report = this.convertValues(source["report"], DuplicatesReport);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class RecommendationItem {
 	    path: string;
 	    name: string;

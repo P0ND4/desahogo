@@ -6,6 +6,10 @@ export function ApplyRecommendation(arg1, arg2) {
   return window['go']['desktop']['App']['ApplyRecommendation'](arg1, arg2);
 }
 
+export function CancelDuplicateScan() {
+  return window['go']['desktop']['App']['CancelDuplicateScan']();
+}
+
 export function CancelScan() {
   return window['go']['desktop']['App']['CancelScan']();
 }
@@ -46,10 +50,18 @@ export function SetLanguage(arg1) {
   return window['go']['desktop']['App']['SetLanguage'](arg1);
 }
 
+export function StartDuplicateScan() {
+  return window['go']['desktop']['App']['StartDuplicateScan']();
+}
+
 export function StartScan() {
   return window['go']['desktop']['App']['StartScan']();
 }
 
 export function ToggleFullScreen() {
   return window['go']['desktop']['App']['ToggleFullScreen']();
+}
+
+export function TrashDuplicates(arg1) {
+  return window['go']['desktop']['App']['TrashDuplicates'](arg1);
 }
