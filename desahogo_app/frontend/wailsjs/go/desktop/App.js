@@ -34,6 +34,14 @@ export function RunQuickClean(arg1) {
   return window['go']['desktop']['App']['RunQuickClean'](arg1);
 }
 
+export function SetLanguage(arg1) {
+  return window['go']['desktop']['App']['SetLanguage'](arg1);
+}
+
 export function StartScan() {
   return window['go']['desktop']['App']['StartScan']();
+}
+
+export function ToggleFullScreen() {
+  return window['go']['desktop']['App']['ToggleFullScreen']();
 }

@@ -19,4 +19,8 @@ export function RevealInFinder(arg1:string):Promise<void>;
 
 export function RunQuickClean(arg1:Array<string>):Promise<application.CleanResult>;
 
+export function SetLanguage(arg1:string):Promise<void>;
+
 export function StartScan():Promise<void>;
+
+export function ToggleFullScreen():Promise<void>;
