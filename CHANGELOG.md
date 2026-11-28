@@ -7,6 +7,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-28
+
+Forgotten projects, more developer detectors, growth history, automatic cleanup, move to an external drive and a command-line tool.
+
 ### Added
 
 - **Forgotten projects** in Recommendations: `node_modules`, `.venv`, `target` (Rust), `bin`/`obj` (.NET),
@@ -144,7 +148,8 @@ First public release.
 - Universal DMG (Apple Silicon and Intel), ad-hoc signed, and Homebrew cask:
   `brew install --cask p0nd4/tap/desahogo`.
 
-[Unreleased]: https://github.com/P0ND4/desahogo/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/P0ND4/desahogo/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/P0ND4/desahogo/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/P0ND4/desahogo/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/P0ND4/desahogo/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/P0ND4/desahogo/compare/v0.1.0...v0.2.0
