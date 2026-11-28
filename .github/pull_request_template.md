@@ -30,4 +30,5 @@ Closes #
 - [ ] Quick clean still only touches data that rebuilds itself, and `IsSafeToTrash` is not weakened.
 - [ ] No new network calls, telemetry or personal data (including in demo data and screenshots).
 - [ ] Docs, README or help text are updated if behavior changed.
+- [ ] `CHANGELOG.md` has an entry under `[Unreleased]` for user-facing changes.
 - [ ] Commits follow Conventional Commits.

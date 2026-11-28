@@ -46,8 +46,14 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/Desahogo.dmg dist/Desahogo.dmg.sha256 --clobber
           else
+            # Release notes come from CHANGELOG.md; fall back to GitHub's generated notes.
+            if scripts/changelog-section.sh "$GITHUB_REF_NAME" > release-notes.md; then
+              NOTES=(--notes-file release-notes.md)
+            else
+              NOTES=(--generate-notes)
+            fi
             gh release create "$GITHUB_REF_NAME" dist/Desahogo.dmg dist/Desahogo.dmg.sha256 \
-              --title "Desahogo $GITHUB_REF_NAME" --generate-notes
+              --title "Desahogo $GITHUB_REF_NAME" "${NOTES[@]}"
           fi
 
       - name: Update Homebrew tap

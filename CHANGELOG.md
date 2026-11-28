@@ -1,0 +1,46 @@
+# Changelog
+
+All notable changes to Desahogo are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres
+to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Contributing guide (`CONTRIBUTING.md`) and a pull request template with the safety checklist.
+- This changelog. Release notes on GitHub are now taken from it.
+- Private vulnerability reporting through GitHub Security Advisories.
+
+### Changed
+
+- CI fails when Go code is not formatted with `gofmt`.
+- `main` is protected: changes land through pull requests that pass CI and are approved by the maintainer.
+
+## [0.1.0] - 2026-11-28
+
+First public release.
+
+### Added
+
+- Full-disk scan of the startup disk with a concurrent, symlink-safe walker that counts hardlinks once
+  and uses real on-disk (allocated) sizes.
+- 15 categories: Applications, System, App data, Caches, Logs, Developer, Trash, Downloads, Device
+  backups, Photos, Videos, Audio, Documents, Archives & installers and Other.
+- Smart grouping: each `.app`, cache folder, `node_modules`, Xcode build, simulator set or iPhone backup
+  shows up as one item with its size and file count.
+- Largest files view across the whole disk.
+- Quick clean: moves app caches, logs, Xcode DerivedData, simulator caches, npm cache and Gradle cache to
+  the Trash after showing a preview of the space each one frees.
+- Move any item to the Trash or reveal it in Finder from the results.
+- Empty Trash action with an explicit confirmation.
+- Safety guard that never lets the app trash the home folder, its standard folders, `~/Library`,
+  Keychains or system files.
+- Full Disk Access detection with a shortcut to System Settings.
+- Dark interface with a Gemini-inspired palette, storage ring and live scan progress.
+- Universal DMG (Apple Silicon and Intel), ad-hoc signed, and Homebrew cask:
+  `brew install --cask p0nd4/tap/desahogo`.
+
+[Unreleased]: https://github.com/P0ND4/desahogo/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/P0ND4/desahogo/releases/tag/v0.1.0

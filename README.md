@@ -150,6 +150,11 @@ To update the Homebrew cask automatically, create the repository `<owner>/homebr
 README on `main`), add an SSH deploy key with write access to it, and store the private key as the
 `HOMEBREW_TAP_DEPLOY_KEY` secret of this repository.
 
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version, or the
+[releases page](https://github.com/P0ND4/desahogo/releases).
+
 ## Contributing
 
 Contributions are welcome! Read the **[contributing guide](CONTRIBUTING.md)** for setup, architecture,
