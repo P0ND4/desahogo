@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -83,8 +84,11 @@ type UninstallerDeps struct {
 	Meter     ports.SizeMeter
 	Processes ports.ProcessLister
 	// Usage is optional.
-	Usage   ports.AppUsage
-	Bin     ports.TrashBin
+	Usage ports.AppUsage
+	Bin   ports.TrashBin
+	// Finder is optional: it moves apps the user may not move (root-owned)
+	// after macOS asks for the administrator password.
+	Finder  ports.FinderTrash
 	Workers int
 }
 
@@ -265,7 +269,7 @@ func (s *UninstallerService) Uninstall(ctx context.Context, appPath string, left
 
 	res := UninstallResult{Failures: []ports.CleanFailure{}}
 	appBytes, _ := s.deps.Meter.Size(ctx, a.app.Path)
-	if err := s.deps.Bin.Trash(a.app.Path); err != nil {
+	if err := s.trashApp(ctx, a.app.Path); err != nil {
 		res.Failures = append(res.Failures, ports.CleanFailure{Path: a.app.Path, Reason: err.Error()})
 		return res, nil
 	}
@@ -432,4 +436,24 @@ func firstNonEmpty(values ...string) string {
 		}
 	}
 	return ""
+}
+
+// trashApp moves the app bundle to the Trash. Apps the user may not move
+// (installed by a .pkg, owned by root) are refused by the Trash API; those
+// are handed to Finder, which asks for the administrator password like it
+// does when you drag the app to the Trash. Only permission errors fall back.
+func (s *UninstallerService) trashApp(ctx context.Context, path string) error {
+	err := s.deps.Bin.Trash(path)
+	if err == nil || s.deps.Finder == nil || !isPermissionError(err) {
+		return err
+	}
+	return s.deps.Finder.TrashWithFinder(ctx, path)
+}
+
+func isPermissionError(err error) bool {
+	if errors.Is(err, os.ErrPermission) {
+		return true
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "permission") || strings.Contains(msg, "not permitted")
 }

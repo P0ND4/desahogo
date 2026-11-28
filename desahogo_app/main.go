@@ -101,6 +101,7 @@ func main() {
 		Processes: appinfo.Processes{Runner: runner},
 		Usage:     appinfo.Spotlight{Runner: runner},
 		Bin:       bin,
+		Finder:    trash.FinderTrash{},
 		Workers:   4,
 	})
 	history := scan.NewHistoryService(scan.HistoryDeps{
