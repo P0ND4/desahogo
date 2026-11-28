@@ -63,6 +63,16 @@ func TestScanClassifiesAndAggregatesEveryFile(t *testing.T) {
 	if !last.Done || last.Files != 3 || last.Bytes != 2305 || last.Errors != 1 {
 		t.Fatalf("final progress = %+v", last)
 	}
+	got := map[domain.CategoryID]int64{}
+	for _, c := range last.Categories {
+		got[c.ID] = c.Bytes
+	}
+	if got[domain.CategoryVideos] != 2000 || got[domain.CategoryCaches] != 300 || got[domain.CategoryOther] != 5 || len(got) != 3 {
+		t.Fatalf("progress categories = %+v, want videos 2000, caches 300, other 5", last.Categories)
+	}
+	if last.Categories[0].ID != domain.CategoryVideos {
+		t.Fatalf("progress categories must be sorted by size, got %+v", last.Categories)
+	}
 }
 
 func TestScanPropagatesWalkerFailure(t *testing.T) {

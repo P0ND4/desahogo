@@ -90,6 +90,30 @@ func (b *Breakdown) Add(c Classification, path string, size int64) {
 	g.files++
 }
 
+// CategoryBytes is the running size of one category, used for live progress.
+type CategoryBytes struct {
+	ID    CategoryID `json:"id"`
+	Bytes int64      `json:"bytes"`
+}
+
+// Totals returns the non-empty categories and their sizes, largest first.
+// It is cheap enough to call on every progress event.
+func (b *Breakdown) Totals() []CategoryBytes {
+	out := make([]CategoryBytes, 0, len(b.cats))
+	for id, acc := range b.cats {
+		if acc.bytes > 0 {
+			out = append(out, CategoryBytes{ID: id, Bytes: acc.bytes})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Bytes != out[j].Bytes {
+			return out[i].Bytes > out[j].Bytes
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out
+}
+
 // Report builds an immutable snapshot of the aggregation.
 func (b *Breakdown) Report() Report {
 	r := Report{TotalBytes: b.total, TotalFiles: b.files}

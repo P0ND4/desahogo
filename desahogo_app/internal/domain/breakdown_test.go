@@ -64,3 +64,14 @@ func findCategory(t *testing.T, r domain.Report, id domain.CategoryID) domain.Ca
 	t.Fatalf("category %s not found", id)
 	return domain.CategoryUsage{}
 }
+
+func TestBreakdownTotalsListsOnlyNonEmptyCategoriesBySize(t *testing.T) {
+	b := domain.NewBreakdown(3)
+	b.Add(domain.Classification{Category: domain.CategoryLogs, Group: "/l"}, "/l", 10)
+	b.Add(domain.Classification{Category: domain.CategoryApps, Group: "/a"}, "/a", 90)
+	b.Add(domain.Classification{Category: domain.CategoryLogs, Group: "/l2"}, "/l2", 5)
+	got := b.Totals()
+	if len(got) != 2 || got[0].ID != domain.CategoryApps || got[0].Bytes != 90 || got[1].ID != domain.CategoryLogs || got[1].Bytes != 15 {
+		t.Fatalf("totals = %+v", got)
+	}
+}

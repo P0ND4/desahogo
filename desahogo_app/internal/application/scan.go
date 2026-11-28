@@ -17,6 +17,8 @@ type ScanProgress struct {
 	Errors      int64  `json:"errors"`
 	CurrentPath string `json:"currentPath"`
 	Done        bool   `json:"done"`
+	// Categories are the running sizes per category, largest first.
+	Categories []domain.CategoryBytes `json:"categories"`
 }
 
 // ScanResult is the outcome of a full scan.
@@ -55,6 +57,7 @@ func (s *ScanService) Scan(ctx context.Context, roots []string, onProgress func(
 		p.Bytes += r.Size
 		if p.Files%progressEvery == 0 {
 			p.CurrentPath = r.Path
+			p.Categories = b.Totals()
 			onProgress(p)
 		}
 	}
@@ -66,6 +69,7 @@ func (s *ScanService) Scan(ctx context.Context, roots []string, onProgress func(
 
 	p.Done = true
 	p.CurrentPath = ""
+	p.Categories = b.Totals()
 	onProgress(p)
 
 	return ScanResult{
