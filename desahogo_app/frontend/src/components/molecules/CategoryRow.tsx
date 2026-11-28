@@ -31,7 +31,7 @@ export function CategoryRow({category, total, selected, onSelect}: CategoryRowPr
             </span>
           )}
           <span className="flex-1"/>
-          <span className="text-sm tabular-nums">{formatBytes(category.bytes, locale)}</span>
+          <span className="text-sm tabular-nums whitespace-nowrap shrink-0">{formatBytes(category.bytes, locale)}</span>
         </div>
         <div className="mt-1.5 flex items-center gap-2">
           <div className="flex-1"><Bar percent={share * 100} color={category.color} height={4}/></div>

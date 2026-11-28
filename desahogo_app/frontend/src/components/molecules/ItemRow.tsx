@@ -21,7 +21,7 @@ export function ItemRow({item, rank, max, listTotal, home, color, onReveal, onTr
   const [confirming, setConfirming] = useState(false)
 
   return (
-    <div className="group flex items-center gap-4 px-4 py-3 rounded-2xl hover:bg-white/[0.04] transition-colors"
+    <div className="group relative flex items-center gap-4 px-4 py-3 rounded-2xl hover:bg-white/[0.04] transition-colors"
          onMouseLeave={() => setConfirming(false)}>
       <span className="w-5 text-right text-xs text-muted/70 tabular-nums">{rank}</span>
       <div className="size-10 rounded-xl bg-white/[0.05] grid place-items-center text-muted shrink-0">
@@ -45,7 +45,9 @@ export function ItemRow({item, rank, max, listTotal, home, color, onReveal, onTr
           {t('results.itemShare', {percent: formatPercent(listTotal > 0 ? item.bytes / listTotal : 0, locale)})}
         </div>
       </div>
-      <div className="flex gap-1 w-[150px] justify-end opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+      <div className="absolute right-3 top-1/2 -translate-y-1/2 flex gap-1 rounded-xl bg-surface-2/95 p-1 shadow-lg ring-1 ring-white/10
+                      opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto
+                      focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity">
         <button title={t('results.showInFinder')} aria-label={t('results.showInFinder')} onClick={() => onReveal(item.path)}
                 className="no-drag size-8 grid place-items-center rounded-lg text-muted hover:text-text hover:bg-white/10 cursor-default">
           <Icon name="eye" size={16}/>

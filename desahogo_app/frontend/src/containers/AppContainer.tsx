@@ -1,0 +1,104 @@
+import {useCallback, useEffect, useState, type ReactNode} from 'react'
+import {backend, demoScene, initialSection} from '../lib/backend'
+import type {SectionId} from '../lib/navigation'
+import {useI18n} from '../i18n/I18nProvider'
+import {useOverview} from '../hooks/useOverview'
+import {useSharedScan} from '../hooks/ScanContext'
+import {useQuickClean} from '../hooks/useQuickClean'
+import {useSectionShortcuts} from '../hooks/useSectionShortcuts'
+import {AppShell} from '../components/templates/AppShell'
+import {TopBar} from '../components/organisms/TopBar'
+import {Sidebar, type SidebarItem} from '../components/organisms/Sidebar'
+import {SectionPlaceholder} from '../components/organisms/SectionPlaceholder'
+import {QuickCleanDialog} from '../components/organisms/QuickCleanDialog'
+import {Toast, type ToastMessage} from '../components/organisms/Toast'
+import {PermissionBanner} from '../components/molecules/PermissionBanner'
+import {Button} from '../components/atoms/Button'
+import {OverviewContainer} from './OverviewContainer'
+
+const SIDEBAR_ITEMS: readonly SidebarItem[] = [
+  {id: 'overview', icon: 'home'},
+  {id: 'recommendations', icon: 'lightbulb'},
+  {id: 'spaceMap', icon: 'treemap'},
+  {id: 'duplicates', icon: 'copy'},
+  {id: 'uninstaller', icon: 'package'},
+  {id: 'settings', icon: 'settings'},
+]
+
+/** App frame: top bar, sidebar navigation, shared dialogs and the active section. */
+export function AppContainer() {
+  const {t} = useI18n()
+  const {overview, refresh} = useOverview()
+  const scan = useSharedScan()
+  const clean = useQuickClean(refresh)
+  const [section, setSection] = useState<SectionId>(initialSection)
+  const [toast, setToast] = useState<ToastMessage | null>(null)
+
+  useSectionShortcuts(setSection)
+
+  useEffect(() => {
+    if (demoScene === 'clean') void clean.show()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  /** Maps backend errors to translated messages. */
+  const describeError = useCallback((raw: string | null) => {
+    if (!raw) return null
+    if (/protected/i.test(raw)) return t('errors.protected')
+    if (/already running/i.test(raw)) return t('errors.scanRunning')
+    return raw
+  }, [t])
+
+  const notify = useCallback((kind: ToastMessage['kind'], text: string) => {
+    const id = Date.now()
+    setToast({id, kind, text})
+    setTimeout(() => setToast(current => (current?.id === id ? null : current)), 3200)
+  }, [])
+
+  const icon = SIDEBAR_ITEMS.find(i => i.id === section)!.icon
+  const placeholder = (description: string, extra?: {notice?: string, action?: ReactNode}) => (
+    <SectionPlaceholder icon={icon} title={t(`nav.${section}`)} description={description} {...extra}/>
+  )
+
+  const content = (() => {
+    switch (section) {
+      case 'overview':
+        return <OverviewContainer overview={overview} refreshOverview={refresh} onQuickClean={clean.show}
+                                  notify={notify} describeError={describeError}/>
+      case 'spaceMap':
+        return placeholder(t('placeholder.spaceMap'), scan.result ? undefined : {
+          notice: t('placeholder.spaceMapNeedsScan'),
+          action: <Button variant="ghost" size="sm" icon="home" onClick={() => setSection('overview')}>
+            {t('placeholder.goToOverview')}
+          </Button>,
+        })
+      default:
+        return placeholder(t(`placeholder.${section}`))
+    }
+  })()
+
+  return (
+    <AppShell
+      header={
+        <TopBar canRescan={section === 'overview' && scan.status === 'done'} scanning={scan.status === 'scanning'}
+                onRescan={scan.start} onQuickClean={clean.show} onZoom={backend.toggleMaximise}/>
+      }
+      sidebar={<Sidebar items={SIDEBAR_ITEMS} active={section} onSelect={setSection}/>}
+      banner={overview && !overview.hasFullDiskAccess &&
+        <PermissionBanner onOpenSettings={() => void backend.openFullDiskAccessSettings()}/>}
+      overlay={
+        <>
+          {clean.open && (
+            <QuickCleanDialog phase={clean.phase} preview={clean.preview} selected={clean.selected}
+                              result={clean.result} home={overview?.home ?? ''} error={describeError(clean.error)}
+                              onToggle={clean.toggle} onRun={clean.run} onEmptyTrash={clean.emptyTrash}
+                              onClose={clean.close}/>
+          )}
+          <Toast toast={toast}/>
+        </>
+      }
+    >
+      {content}
+    </AppShell>
+  )
+}

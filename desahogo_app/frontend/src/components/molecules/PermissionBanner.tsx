@@ -5,7 +5,7 @@ import {Icon} from '../atoms/Icon'
 export function PermissionBanner({onOpenSettings}: { onOpenSettings: () => void }) {
   const {t} = useI18n()
   return (
-    <div className="mx-6 mt-1 mb-2 flex items-center gap-4 rounded-2xl gradient-border px-5 py-3.5">
+    <div className="ml-1 mr-6 mt-1 mb-2 flex items-center gap-4 rounded-2xl gradient-border px-5 py-3.5">
       <div className="size-9 rounded-xl bg-blue/15 text-blue grid place-items-center shrink-0">
         <Icon name="shield" size={18}/>
       </div>

@@ -15,7 +15,7 @@ export function Stat({icon, label, value, hint}: StatProps) {
       </span>
       <div className="min-w-0">
         <div className="text-[11px] text-muted truncate">{label}</div>
-        <div className="text-sm font-medium tabular-nums">{value}</div>
+        <div className="text-sm font-medium tabular-nums whitespace-nowrap truncate">{value}</div>
       </div>
     </div>
   )

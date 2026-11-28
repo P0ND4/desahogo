@@ -27,7 +27,7 @@ const sizes: Record<Size, string> = {
 export function Button({variant = 'secondary', size = 'md', icon, children, className = '', ...rest}: ButtonProps) {
   return (
     <button
-      className={`no-drag inline-flex items-center justify-center font-medium transition-all duration-150
+      className={`no-drag inline-flex items-center justify-center whitespace-nowrap font-medium transition-all duration-150
         active:scale-[0.97] disabled:opacity-40 disabled:pointer-events-none cursor-default
         ${variants[variant]} ${sizes[size]} ${className}`}
       {...rest}
