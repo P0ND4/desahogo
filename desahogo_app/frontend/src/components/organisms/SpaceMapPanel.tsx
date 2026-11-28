@@ -18,6 +18,9 @@ interface SpaceMapPanelProps {
   onSelect: (item: SpaceItem) => void
   onReveal: (path: string) => void
   onTrash: (item: SpaceItem) => void
+  /** Offers "Move to external drive…" on the items it accepts. */
+  onMove?: (item: SpaceItem) => void
+  canMove?: (item: SpaceItem) => boolean
 }
 
 /** The current folder's largest children as a list, mirroring the map. */
@@ -49,7 +52,8 @@ export function SpaceMapPanel(p: SpaceMapPanelProps) {
                           highlighted={p.highlighted === key} selected={p.selected === key} canTrash={isTrashable(item)}
                           onHover={on => p.onHover(on ? key : null)}
                           onClick={() => (item.kind === 'folder' ? p.onOpen(item) : p.onSelect(item))}
-                          onReveal={() => p.onReveal(item.path)} onTrash={() => p.onTrash(item)}/>
+                          onReveal={() => p.onReveal(item.path)} onTrash={() => p.onTrash(item)}
+                          onMove={p.onMove && (!p.canMove || p.canMove(item)) ? () => p.onMove?.(item) : undefined}/>
           )
         })}
       </ul>

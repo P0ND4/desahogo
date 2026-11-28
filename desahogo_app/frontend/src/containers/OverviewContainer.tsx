@@ -1,7 +1,8 @@
-import {useCallback, useMemo, useState} from 'react'
-import {backend, errorMessage} from '../lib/backend'
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
+import {backend, demoMoveParam, errorMessage} from '../lib/backend'
+import {canMoveToDrive, type MoveCandidate} from '../lib/move'
 import {formatBytes} from '../lib/format'
-import type {Overview} from '../lib/types'
+import type {Item, MoveResult, Overview, ScanResult} from '../lib/types'
 import {useI18n} from '../i18n/I18nProvider'
 import {useSharedScan} from '../hooks/ScanContext'
 import {IdleHero} from '../components/organisms/IdleHero'
@@ -12,9 +13,19 @@ import {CategoryList} from '../components/organisms/CategoryList'
 import {CategoryDetail} from '../components/organisms/CategoryDetail'
 import type {ToastMessage} from '../components/organisms/Toast'
 import {categoryIcon} from '../components/atoms/Icon'
+import {MoveToDriveContainer} from './MoveToDriveContainer'
 
 const TAB_CATEGORY = 'category'
 const TAB_LARGEST = 'largest'
+
+const toCandidate = (i: Item): MoveCandidate => ({path: i.path, name: i.name, bytes: i.bytes, isFolder: i.isGroup})
+
+/** Demo deep link (`&move=…`): the largest movable file of the scan. */
+function demoMoveItems(result: ScanResult | null, home: string): MoveCandidate[] | null {
+  if (!demoMoveParam || !result) return null
+  const first = result.report.largestFiles.find(i => canMoveToDrive(i.path, home) && !i.path.includes('/Library/'))
+  return first ? [toCandidate(first)] : null
+}
 
 interface OverviewContainerProps {
   overview: Overview | null
@@ -30,6 +41,16 @@ export function OverviewContainer({overview, refreshOverview, onQuickClean, noti
   const scan = useSharedScan()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [tab, setTab] = useState(TAB_CATEGORY)
+  const [moving, setMoving] = useState<MoveCandidate[] | null>(null)
+  const demoOpened = useRef(false)
+  useEffect(() => {
+    if (demoOpened.current) return
+    const items = demoMoveItems(scan.result, overview?.home ?? '')
+    if (items) {
+      demoOpened.current = true
+      setMoving(items)
+    }
+  }, [scan.result, overview?.home])
 
   const categories = scan.result?.report.categories ?? []
   const selected = useMemo(
@@ -61,7 +82,15 @@ export function OverviewContainer({overview, refreshOverview, onQuickClean, noti
     }
   }, [categories, scan, refreshOverview, notify, describeError, t, locale])
 
+  const moved = useCallback((r: MoveResult, volumeName: string) => {
+    r.moved.forEach(m => scan.forgetItem(m.source))
+    void refreshOverview()
+    notify('success', t('move.toast', {size: formatBytes(r.movedBytes, locale), volume: volumeName}))
+  }, [scan, refreshOverview, notify, t, locale])
+
   const home = overview?.home ?? ''
+  const canMove = useCallback((i: Item) => canMoveToDrive(i.path, home), [home])
+  const startMove = useCallback((i: Item) => setMoving([toCandidate(i)]), [])
   const largest = scan.result?.report.largestFiles ?? []
   const tabs = [
     {id: TAB_CATEGORY, label: t('results.tabCategory')},
@@ -99,7 +128,7 @@ export function OverviewContainer({overview, refreshOverview, onQuickClean, noti
                 title={t('results.largestTitle')} description={t('results.largestDescription')}
                 icon="file" color="#9B72CB" bytes={largest.reduce((s, i) => s + i.bytes, 0)} files={largest.length}
                 items={largest} home={home} tabs={tabs} activeTab={tab} onTab={setTab}
-                onReveal={reveal} onTrash={trash}
+                onReveal={reveal} onTrash={trash} onMove={startMove} canMove={canMove}
               />
             ) : selected && (
               <CategoryDetail
@@ -107,10 +136,14 @@ export function OverviewContainer({overview, refreshOverview, onQuickClean, noti
                 icon={categoryIcon(selected.id)} color={selected.color}
                 bytes={selected.bytes} files={selected.files} items={selected.topItems} home={home}
                 tabs={tabs} activeTab={tab} onTab={setTab} onReveal={reveal} onTrash={trash}
+                onMove={startMove} canMove={canMove}
               />
             )}
           </div>
         </div>
+      )}
+      {moving && (
+        <MoveToDriveContainer items={moving} home={home} onMoved={moved} onClose={() => setMoving(null)}/>
       )}
     </>
   )

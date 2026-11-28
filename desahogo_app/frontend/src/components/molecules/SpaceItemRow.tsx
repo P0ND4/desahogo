@@ -17,6 +17,8 @@ interface SpaceItemRowProps {
   onClick: () => void
   onReveal: () => void
   onTrash: () => void
+  /** Offers "Move to external drive…" when set. */
+  onMove?: () => void
 }
 
 /** One child of the current folder in the list beside the map. */
@@ -54,6 +56,12 @@ export function SpaceItemRow(p: SpaceItemRowProps) {
                   className="no-drag size-8 grid place-items-center rounded-lg text-muted hover:text-text hover:bg-white/10 cursor-default">
             <Icon name="eye" size={16}/>
           </button>
+          {p.onMove && (
+            <button title={t('move.action')} aria-label={t('move.action')} onClick={p.onMove}
+                    className="no-drag size-8 grid place-items-center rounded-lg text-muted hover:text-blue hover:bg-blue/10 cursor-default">
+              <Icon name="drive" size={16}/>
+            </button>
+          )}
           <button title={t('results.moveToTrash')} aria-label={t('results.moveToTrash')}
                   onClick={() => (confirming ? (setConfirming(false), p.onTrash()) : setConfirming(true))}
                   className={`no-drag h-8 grid place-items-center rounded-lg cursor-default transition-all whitespace-nowrap
