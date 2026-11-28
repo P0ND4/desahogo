@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -285,4 +286,22 @@ func SkipDirInProjectWalk(name string, depth int) bool {
 		}
 	}
 	return false
+}
+
+// ParseCondaPkgsDirs reads the package cache folders from `conda info --json`.
+// Only absolute paths are kept.
+func ParseCondaPkgsDirs(out string) ([]string, error) {
+	var doc struct {
+		PkgsDirs []string `json:"pkgs_dirs"`
+	}
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		return nil, fmt.Errorf("unexpected conda output: %w", err)
+	}
+	dirs := []string{}
+	for _, d := range doc.PkgsDirs {
+		if strings.HasPrefix(d, "/") {
+			dirs = append(dirs, filepath.Clean(d))
+		}
+	}
+	return dirs, nil
 }
