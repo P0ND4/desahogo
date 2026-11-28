@@ -154,3 +154,45 @@ type ProcessLister interface {
 type AppUsage interface {
 	LastUsed(ctx context.Context, appPaths []string) map[string]time.Time
 }
+
+// VolumeInspector reports what the system knows about a mounted volume. It
+// never modifies anything.
+type VolumeInspector interface {
+	Inspect(ctx context.Context, mount string) (domain.VolumeInfo, error)
+}
+
+// CopyPlan is what copying a file or folder tree involves.
+type CopyPlan struct {
+	// Bytes is the logical length of every regular file.
+	Bytes int64
+	Files int
+	// LargestFile is the length of the biggest regular file.
+	LargestFile int64
+}
+
+// CopyProgress is reported while one tree is copied; counters are cumulative
+// for that tree.
+type CopyProgress struct {
+	BytesCopied   int64
+	BytesVerified int64
+	CurrentPath   string
+}
+
+// CopyReport summarizes a verified copy.
+type CopyReport struct {
+	Files int
+	Bytes int64
+	// Warnings lists items that were skipped or not fully preserved.
+	Warnings []CleanFailure
+}
+
+// TreeCopier copies a file or folder tree to a new path and proves the copy
+// is complete. It never modifies or removes the source.
+type TreeCopier interface {
+	// Plan measures src without modifying anything.
+	Plan(ctx context.Context, src string) (CopyPlan, error)
+	// Copy creates dst, which must not exist, and verifies the size and the
+	// SHA-256 of every regular file against the source. On any error or
+	// cancellation it removes what it created and nothing else.
+	Copy(ctx context.Context, src, dst string, progress func(CopyProgress)) (CopyReport, error)
+}
