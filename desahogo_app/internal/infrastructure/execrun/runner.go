@@ -14,8 +14,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/ports"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/recommendation"
 )
 
 // maxOutput caps what is kept from each stream.
@@ -67,7 +67,7 @@ type Runner struct {
 	Dirs []string
 }
 
-var _ application.CommandRunner = Runner{}
+var _ ports.CommandRunner = Runner{}
 
 // LookPath finds an executable by bare name: system tools at their fixed
 // location, anything else (docker, brew) in Dirs.
@@ -97,10 +97,10 @@ func isExecutable(p string) bool {
 
 // Run executes cmd with its argument array. The whole process group is killed
 // when ctx ends, so tools that spawn children (brew) stop too.
-func (r Runner) Run(ctx context.Context, cmd domain.Command) (application.CommandOutput, error) {
+func (r Runner) Run(ctx context.Context, cmd recommendation.Command) (ports.CommandOutput, error) {
 	path, err := r.LookPath(cmd.Name)
 	if err != nil {
-		return application.CommandOutput{}, err
+		return ports.CommandOutput{}, err
 	}
 	c := exec.CommandContext(ctx, path, cmd.Args...)
 	c.Env = append(r.env(), cmd.Env...)
@@ -111,7 +111,7 @@ func (r Runner) Run(ctx context.Context, cmd domain.Command) (application.Comman
 	c.Cancel = func() error { return syscall.Kill(-c.Process.Pid, syscall.SIGKILL) }
 	c.WaitDelay = 2 * time.Second
 	err = c.Run()
-	out := application.CommandOutput{Stdout: stdout.String(), Stderr: stderr.String()}
+	out := ports.CommandOutput{Stdout: stdout.String(), Stderr: stderr.String()}
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return out, ctxErr
 	}

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/ports"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/recommendation"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/execrun"
 )
 
@@ -49,9 +49,9 @@ func writeBundle(t *testing.T, plist []byte) string {
 	return app
 }
 
-func wantBar(t *testing.T, got application.BundleInfo) {
+func wantBar(t *testing.T, got ports.BundleInfo) {
 	t.Helper()
-	want := application.BundleInfo{ID: "com.foo.Bar", Name: "Bar", DisplayName: "Bar & Co", Version: "2.4.1"}
+	want := ports.BundleInfo{ID: "com.foo.Bar", Name: "Bar", DisplayName: "Bar & Co", Version: "2.4.1"}
 	if got != want {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
@@ -85,7 +85,7 @@ func TestReadBundleBinaryPlist(t *testing.T) {
 	if err := os.WriteFile(src, []byte(infoXML), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	bin, err := system.Run(context.Background(), domain.Command{Name: "plutil", Args: []string{"-convert", "binary1", "-o", "-", src}})
+	bin, err := system.Run(context.Background(), recommendation.Command{Name: "plutil", Args: []string{"-convert", "binary1", "-o", "-", src}})
 	if err != nil || !strings.HasPrefix(bin.Stdout, "bplist") {
 		t.Fatalf("fixture: %v", err)
 	}

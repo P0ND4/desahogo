@@ -9,7 +9,7 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/monitor"
 )
 
 // ErrNotificationsNotAllowed is returned when the user has not allowed
@@ -30,7 +30,7 @@ type NotificationCenter interface {
 // fallback is only used when native notifications are unavailable.
 type NativeNotifier struct {
 	center   NotificationCenter
-	fallback application.Notifier
+	fallback monitor.Notifier
 
 	mu      sync.Mutex
 	ctx     context.Context
@@ -38,10 +38,10 @@ type NativeNotifier struct {
 	initErr error
 }
 
-var _ application.Notifier = (*NativeNotifier)(nil)
+var _ monitor.Notifier = (*NativeNotifier)(nil)
 
 // NewNativeNotifier builds a notifier; call SetContext once the app started.
-func NewNativeNotifier(center NotificationCenter, fallback application.Notifier) *NativeNotifier {
+func NewNativeNotifier(center NotificationCenter, fallback monitor.Notifier) *NativeNotifier {
 	return &NativeNotifier{center: center, fallback: fallback}
 }
 

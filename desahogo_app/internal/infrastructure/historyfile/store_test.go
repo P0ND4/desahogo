@@ -6,14 +6,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/category"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/history"
 )
 
-func snapshotAt(t time.Time, free int64) domain.Snapshot {
-	return domain.Snapshot{
-		SnapshotSummary: domain.SnapshotSummary{ID: domain.SnapshotID(t), TakenAt: t.UTC(), DiskTotal: 1000, DiskFree: free, ScannedBytes: 10},
-		Categories:      map[domain.CategoryID]int64{domain.CategoryCaches: 5},
-		Folders:         []domain.FolderSize{{Path: "/Users/you/Library", Bytes: 7}},
+func snapshotAt(t time.Time, free int64) history.Snapshot {
+	return history.Snapshot{
+		SnapshotSummary: history.SnapshotSummary{ID: history.SnapshotID(t), TakenAt: t.UTC(), DiskTotal: 1000, DiskFree: free, ScannedBytes: 10},
+		Categories:      map[category.CategoryID]int64{category.CategoryCaches: 5},
+		Folders:         []history.FolderSize{{Path: "/Users/you/Library", Bytes: 7}},
 	}
 }
 
@@ -49,7 +50,7 @@ func TestSaveAndLoadSnapshotsPrivately(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if full.Categories[domain.CategoryCaches] != 5 || len(full.Folders) != 1 || full.Folders[0].Bytes != 7 {
+	if full.Categories[category.CategoryCaches] != 5 || len(full.Folders) != 1 || full.Folders[0].Bytes != 7 {
 		t.Fatalf("snapshot = %+v", full)
 	}
 	entries, _ := os.ReadDir(dir)
@@ -132,7 +133,7 @@ func TestSamplesRoundTripAndMissingFileIsEmpty(t *testing.T) {
 		t.Fatalf("empty samples = %+v, %v", got, err)
 	}
 	at := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)
-	in := []domain.FreeSample{{At: at, Free: 5, Total: 10}, {At: at.Add(time.Hour), Free: 4, Total: 10}}
+	in := []history.FreeSample{{At: at, Free: 5, Total: 10}, {At: at.Add(time.Hour), Free: 4, Total: 10}}
 	if err := s.SaveSamples(in); err != nil {
 		t.Fatal(err)
 	}

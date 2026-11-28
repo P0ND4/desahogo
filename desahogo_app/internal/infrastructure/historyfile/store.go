@@ -13,8 +13,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/scan"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/history"
 )
 
 const (
@@ -39,17 +39,17 @@ type Store struct {
 	Dir string
 }
 
-var _ application.HistoryStore = Store{}
+var _ scan.HistoryStore = Store{}
 
 func (s Store) snapshotPath(id string) (string, error) {
-	if !domain.ValidSnapshotID(id) {
+	if !history.ValidSnapshotID(id) {
 		return "", fmt.Errorf("%w: %q", ErrInvalidSnapshotID, id)
 	}
 	return filepath.Join(s.Dir, snapshotPrefix+id+snapshotSuffix), nil
 }
 
 // SaveSnapshot writes one snapshot file atomically.
-func (s Store) SaveSnapshot(snap domain.Snapshot) error {
+func (s Store) SaveSnapshot(snap history.Snapshot) error {
 	p, err := s.snapshotPath(snap.ID)
 	if err != nil {
 		return err
@@ -83,18 +83,18 @@ func (s Store) snapshotNames() ([]string, error) {
 
 // ListSnapshots returns the headers of every readable snapshot, oldest first.
 // Unreadable or corrupt files are skipped.
-func (s Store) ListSnapshots() ([]domain.SnapshotSummary, error) {
+func (s Store) ListSnapshots() ([]history.SnapshotSummary, error) {
 	names, err := s.snapshotNames()
 	if err != nil {
 		return nil, err
 	}
-	out := make([]domain.SnapshotSummary, 0, len(names))
+	out := make([]history.SnapshotSummary, 0, len(names))
 	for _, name := range names {
 		data, err := os.ReadFile(filepath.Join(s.Dir, name))
 		if err != nil {
 			continue
 		}
-		var sum domain.SnapshotSummary
+		var sum history.SnapshotSummary
 		if json.Unmarshal(data, &sum) != nil || sum.ID != idOf(name) {
 			continue
 		}
@@ -108,21 +108,21 @@ func idOf(name string) string {
 }
 
 // LoadSnapshot reads one full snapshot.
-func (s Store) LoadSnapshot(id string) (domain.Snapshot, error) {
+func (s Store) LoadSnapshot(id string) (history.Snapshot, error) {
 	p, err := s.snapshotPath(id)
 	if err != nil {
-		return domain.Snapshot{}, err
+		return history.Snapshot{}, err
 	}
 	data, err := os.ReadFile(p)
 	if err != nil {
-		return domain.Snapshot{}, err
+		return history.Snapshot{}, err
 	}
-	var snap domain.Snapshot
+	var snap history.Snapshot
 	if err := json.Unmarshal(data, &snap); err != nil {
-		return domain.Snapshot{}, err
+		return history.Snapshot{}, err
 	}
 	if snap.ID != id {
-		return domain.Snapshot{}, fmt.Errorf("%w: file holds %q", ErrInvalidSnapshotID, snap.ID)
+		return history.Snapshot{}, fmt.Errorf("%w: file holds %q", ErrInvalidSnapshotID, snap.ID)
 	}
 	return snap, nil
 }
@@ -146,25 +146,25 @@ func (s Store) PruneSnapshots(keep int) error {
 }
 
 // LoadSamples reads the free space samples. A missing or corrupt file is empty.
-func (s Store) LoadSamples() ([]domain.FreeSample, error) {
+func (s Store) LoadSamples() ([]history.FreeSample, error) {
 	data, err := os.ReadFile(filepath.Join(s.Dir, samplesFile))
 	if errors.Is(err, fs.ErrNotExist) {
-		return []domain.FreeSample{}, nil
+		return []history.FreeSample{}, nil
 	}
 	if err != nil {
-		return []domain.FreeSample{}, err
+		return []history.FreeSample{}, err
 	}
-	var samples []domain.FreeSample
+	var samples []history.FreeSample
 	if json.Unmarshal(data, &samples) != nil {
-		return []domain.FreeSample{}, nil
+		return []history.FreeSample{}, nil
 	}
 	return samples, nil
 }
 
 // SaveSamples replaces the free space samples atomically.
-func (s Store) SaveSamples(samples []domain.FreeSample) error {
+func (s Store) SaveSamples(samples []history.FreeSample) error {
 	if samples == nil {
-		samples = []domain.FreeSample{}
+		samples = []history.FreeSample{}
 	}
 	data, err := json.Marshal(samples)
 	if err != nil {

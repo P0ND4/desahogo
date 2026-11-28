@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/recommendation"
 )
 
 func TestSearchPathIncludesGUIFriendlyDirs(t *testing.T) {
@@ -70,14 +70,14 @@ func TestLookPathSearchesOnlyTheConfiguredDirs(t *testing.T) {
 
 func TestRunPassesArgumentsWithoutAShellAndAddsEnv(t *testing.T) {
 	r := Runner{Dirs: []string{"/usr/bin", "/bin"}}
-	out, err := r.Run(context.Background(), domain.Command{Name: "printf", Args: []string{"%s|", "a b", "$(whoami)"}})
+	out, err := r.Run(context.Background(), recommendation.Command{Name: "printf", Args: []string{"%s|", "a b", "$(whoami)"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if out.Stdout != "a b|$(whoami)|" {
 		t.Fatalf("stdout = %q", out.Stdout)
 	}
-	out, err = r.Run(context.Background(), domain.Command{Name: "env", Env: []string{"DESAHOGO_TEST=1"}})
+	out, err = r.Run(context.Background(), recommendation.Command{Name: "env", Env: []string{"DESAHOGO_TEST=1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,11 +88,11 @@ func TestRunPassesArgumentsWithoutAShellAndAddsEnv(t *testing.T) {
 
 func TestRunReportsFailureAndStderr(t *testing.T) {
 	r := Runner{Dirs: []string{"/usr/bin", "/bin"}}
-	out, err := r.Run(context.Background(), domain.Command{Name: "ls", Args: []string{"/nonexistent-desahogo"}})
+	out, err := r.Run(context.Background(), recommendation.Command{Name: "ls", Args: []string{"/nonexistent-desahogo"}})
 	if err == nil || out.Stderr == "" {
 		t.Fatalf("err = %v, stderr = %q", err, out.Stderr)
 	}
-	if _, err := r.Run(context.Background(), domain.Command{Name: "no-such-tool-desahogo"}); err == nil {
+	if _, err := r.Run(context.Background(), recommendation.Command{Name: "no-such-tool-desahogo"}); err == nil {
 		t.Fatal("missing tools fail")
 	}
 }
@@ -102,7 +102,7 @@ func TestRunStopsAtTheDeadline(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
 	defer cancel()
 	start := time.Now()
-	if _, err := r.Run(ctx, domain.Command{Name: "sleep", Args: []string{"10"}}); err == nil {
+	if _, err := r.Run(ctx, recommendation.Command{Name: "sleep", Args: []string{"10"}}); err == nil {
 		t.Fatal("expected a timeout error")
 	}
 	if time.Since(start) > 3*time.Second {
@@ -153,16 +153,16 @@ func TestSystemToolsResolveToFixedAbsolutePaths(t *testing.T) {
 }
 
 func TestDomainCommandsForSystemToolsCannotBeHijacked(t *testing.T) {
-	snap, err := domain.DeleteSnapshotCommand("2026-11-20-101010")
+	snap, err := recommendation.DeleteSnapshotCommand("2026-11-20-101010")
 	if err != nil {
 		t.Fatal(err)
 	}
-	sims, ok := domain.ActionCommand(domain.RecSimulators)
+	sims, ok := recommendation.ActionCommand(recommendation.RecSimulators)
 	if !ok {
 		t.Fatal("no simulators command")
 	}
 	r := Runner{Dirs: []string{hijackDir(t, "tmutil", "xcrun"), "/usr/bin"}}
-	for _, c := range []domain.Command{snap, sims} {
+	for _, c := range []recommendation.Command{snap, sims} {
 		got, err := r.LookPath(c.Name)
 		if err != nil || !filepath.IsAbs(got) || filepath.Dir(got) != "/usr/bin" {
 			t.Errorf("%s resolved to %q, %v", c.Display(), got, err)

@@ -8,7 +8,7 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/ports"
 )
 
 // sfDataless is SF_DATALESS from <sys/stat.h>: an evicted iCloud or File
@@ -31,13 +31,13 @@ func NewLister(workers int) *Lister {
 }
 
 type entryBatch struct {
-	files []application.FileEntry
+	files []ports.FileEntry
 	errs  []walkErr
 }
 
 // List implements application.FileLister. emit and onError run on the caller's goroutine.
 func (l *Lister) List(ctx context.Context, roots []string, minSize int64, skipDir func(string) bool,
-	emit func(application.FileEntry), onError func(string, error)) error {
+	emit func(ports.FileEntry), onError func(string, error)) error {
 	if skipDir == nil {
 		skipDir = func(string) bool { return false }
 	}
@@ -142,7 +142,7 @@ func (l *Lister) readDir(dir string, dev int32, minSize int64, skipDir func(stri
 			if err != nil || info.Size() < minSize {
 				continue
 			}
-			entry := application.FileEntry{Path: p, Size: info.Size(), Allocated: info.Size(), Modified: info.ModTime()}
+			entry := ports.FileEntry{Path: p, Size: info.Size(), Allocated: info.Size(), Modified: info.ModTime()}
 			if st, ok := info.Sys().(*syscall.Stat_t); ok {
 				if st.Flags&sfDataless != 0 {
 					continue

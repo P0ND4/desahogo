@@ -7,7 +7,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/ports"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/fswalk"
 )
 
@@ -31,7 +31,7 @@ func TestListerEmitsLargeFilesOnceSkippingDirsAndSymlinks(t *testing.T) {
 	sizes := map[string]int64{}
 	err := fswalk.NewLister(3).List(context.Background(), []string{root}, 1000,
 		func(p string) bool { return filepath.Base(p) == "skipped" },
-		func(f application.FileEntry) {
+		func(f ports.FileEntry) {
 			rel, _ := filepath.Rel(root, f.Path)
 			got = append(got, rel)
 			sizes[rel] = f.Size
@@ -57,7 +57,7 @@ func TestListerStopsWhenCancelled(t *testing.T) {
 	write(t, filepath.Join(root, "a/b.bin"), 10)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	err := fswalk.NewLister(2).List(ctx, []string{root}, 0, nil, func(application.FileEntry) {}, func(string, error) {})
+	err := fswalk.NewLister(2).List(ctx, []string{root}, 0, nil, func(ports.FileEntry) {}, func(string, error) {})
 	if err == nil {
 		t.Fatal("cancelled list returned no error")
 	}

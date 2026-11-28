@@ -3,14 +3,14 @@ package desktop
 import (
 	"errors"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/uninstaller"
 )
 
 // ErrUninstallerDisabled is returned when the app was built without the service.
 var ErrUninstallerDisabled = errors.New("the uninstaller is not available")
 
 // ListApps lists the installed apps the user can remove, without their sizes.
-func (a *App) ListApps() ([]application.InstalledApp, error) {
+func (a *App) ListApps() ([]uninstaller.InstalledApp, error) {
 	if a.deps.Uninstaller == nil {
 		return nil, ErrUninstallerDisabled
 	}
@@ -26,22 +26,22 @@ func (a *App) MeasureApps() (map[string]int64, error) {
 }
 
 // GetAppLeftovers lists what an app keeps in the user's Library. It only reads.
-func (a *App) GetAppLeftovers(appPath string) (application.AppDetail, error) {
+func (a *App) GetAppLeftovers(appPath string) (uninstaller.AppDetail, error) {
 	if a.deps.Uninstaller == nil {
-		return application.AppDetail{}, ErrUninstallerDisabled
+		return uninstaller.AppDetail{}, ErrUninstallerDisabled
 	}
 	return a.deps.Uninstaller.Leftovers(a.context(), appPath)
 }
 
 // UninstallApp moves an app and the selected leftovers to the Trash. The
 // backend only accepts the app and leftover paths it found itself.
-func (a *App) UninstallApp(appPath string, leftovers []string) (application.UninstallResult, error) {
+func (a *App) UninstallApp(appPath string, leftovers []string) (uninstaller.UninstallResult, error) {
 	if a.deps.Uninstaller == nil {
-		return application.UninstallResult{}, ErrUninstallerDisabled
+		return uninstaller.UninstallResult{}, ErrUninstallerDisabled
 	}
 	end, err := a.deps.Guard.BeginDestructive()
 	if err != nil {
-		return application.UninstallResult{}, err
+		return uninstaller.UninstallResult{}, err
 	}
 	defer end()
 	defer a.refreshStatus()

@@ -6,7 +6,7 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/duplicates"
 )
 
 // Duplicate finder events emitted to the frontend.
@@ -21,7 +21,7 @@ var (
 	// ErrDuplicatesDisabled is returned when the app was built without the service.
 	ErrDuplicatesDisabled = errors.New("the duplicate finder is not available")
 	// ErrDuplicateScanRunning is returned when a duplicate scan is already running.
-	ErrDuplicateScanRunning = application.ErrDuplicateScanRunning
+	ErrDuplicateScanRunning = duplicates.ErrDuplicateScanRunning
 )
 
 func (a *App) emit(name string, data ...interface{}) {
@@ -48,7 +48,7 @@ func (a *App) StartDuplicateScan() error {
 	a.dupMu.Unlock()
 
 	go func() {
-		res, err := a.deps.Duplicates.Scan(ctx, func(p application.DuplicateProgress) {
+		res, err := a.deps.Duplicates.Scan(ctx, func(p duplicates.DuplicateProgress) {
 			a.emit(EventDuplicatesProgress, p)
 		})
 		cancelled := ctx.Err() != nil
@@ -85,13 +85,13 @@ func (a *App) finishDuplicateScan() {
 
 // TrashDuplicates moves the selected copies found by the last duplicate scan
 // to the Trash. The backend keeps at least one copy of every file.
-func (a *App) TrashDuplicates(paths []string) (application.DuplicatesTrashResult, error) {
+func (a *App) TrashDuplicates(paths []string) (duplicates.DuplicatesTrashResult, error) {
 	if a.deps.Duplicates == nil {
-		return application.DuplicatesTrashResult{}, ErrDuplicatesDisabled
+		return duplicates.DuplicatesTrashResult{}, ErrDuplicatesDisabled
 	}
 	end, err := a.deps.Guard.BeginDestructive()
 	if err != nil {
-		return application.DuplicatesTrashResult{}, err
+		return duplicates.DuplicatesTrashResult{}, err
 	}
 	defer end()
 	defer a.refreshStatus()

@@ -7,7 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/clean"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/ports"
 )
 
 func init() {
@@ -114,23 +115,23 @@ func failedIf(code, failures int) int {
 
 // selectTargets keeps the targets named in list (comma separated), or all of
 // them when list is empty. It returns a usage message for an unknown target.
-func selectTargets(p application.CleanPreview, list string) (application.CleanPreview, string) {
+func selectTargets(p clean.CleanPreview, list string) (clean.CleanPreview, string) {
 	if strings.TrimSpace(list) == "" {
 		return p, ""
 	}
-	byID := map[string]application.TargetPreview{}
+	byID := map[string]clean.TargetPreview{}
 	known := make([]string, 0, len(p.Targets))
 	for _, t := range p.Targets {
 		byID[t.ID] = t
 		known = append(known, t.ID)
 	}
-	out := application.CleanPreview{Targets: []application.TargetPreview{}}
+	out := clean.CleanPreview{Targets: []clean.TargetPreview{}}
 	seen := map[string]bool{}
 	for _, id := range strings.Split(list, ",") {
 		id = strings.TrimSpace(id)
 		t, ok := byID[id]
 		if !ok {
-			return application.CleanPreview{}, fmt.Sprintf("unknown target %q (targets: %s)", id, strings.Join(known, ", "))
+			return clean.CleanPreview{}, fmt.Sprintf("unknown target %q (targets: %s)", id, strings.Join(known, ", "))
 		}
 		if !seen[id] {
 			seen[id] = true
@@ -142,7 +143,7 @@ func selectTargets(p application.CleanPreview, list string) (application.CleanPr
 }
 
 // reportMoved prints what moved to the Trash and, on stderr, what could not.
-func (c *cli) reportMoved(items int, bytes int64, failures []application.CleanFailure) {
+func (c *cli) reportMoved(items int, bytes int64, failures []ports.CleanFailure) {
 	fmt.Fprintf(c.Stdout, "Moved %s (%s) to the Trash.\n", countOf(items, "item"), size(bytes))
 	if len(failures) == 0 {
 		return

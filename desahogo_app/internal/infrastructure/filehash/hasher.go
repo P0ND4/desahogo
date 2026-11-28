@@ -12,7 +12,7 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/ports"
 )
 
 // ErrNotRegular is returned for anything that is not a regular file.
@@ -47,10 +47,10 @@ func open(path string) (*os.File, error) {
 }
 
 // Sample hashes the size and the first and last n bytes of the file.
-func (Hasher) Sample(path string, size, n int64) (application.Digest, error) {
+func (Hasher) Sample(path string, size, n int64) (ports.Digest, error) {
 	f, err := open(path)
 	if err != nil {
-		return application.Digest{}, err
+		return ports.Digest{}, err
 	}
 	defer f.Close()
 	h := sha256.New()
@@ -58,23 +58,23 @@ func (Hasher) Sample(path string, size, n int64) (application.Digest, error) {
 	binary.LittleEndian.PutUint64(sz[:], uint64(size))
 	h.Write(sz[:])
 	if _, err := io.Copy(h, io.NewSectionReader(f, 0, min(n, size))); err != nil {
-		return application.Digest{}, err
+		return ports.Digest{}, err
 	}
 	if tail := size - n; tail > n {
 		if _, err := io.Copy(h, io.NewSectionReader(f, tail, n)); err != nil {
-			return application.Digest{}, err
+			return ports.Digest{}, err
 		}
 	}
-	var d application.Digest
+	var d ports.Digest
 	h.Sum(d[:0])
 	return d, nil
 }
 
 // Full hashes the whole content, checking ctx between reads.
-func (Hasher) Full(ctx context.Context, path string, progress func(int64)) (application.Digest, error) {
+func (Hasher) Full(ctx context.Context, path string, progress func(int64)) (ports.Digest, error) {
 	f, err := open(path)
 	if err != nil {
-		return application.Digest{}, err
+		return ports.Digest{}, err
 	}
 	defer f.Close()
 	bp := buffers.Get().(*[]byte)
@@ -83,7 +83,7 @@ func (Hasher) Full(ctx context.Context, path string, progress func(int64)) (appl
 	h := sha256.New()
 	for {
 		if err := ctx.Err(); err != nil {
-			return application.Digest{}, err
+			return ports.Digest{}, err
 		}
 		n, err := f.Read(buf)
 		if n > 0 {
@@ -96,10 +96,10 @@ func (Hasher) Full(ctx context.Context, path string, progress func(int64)) (appl
 			break
 		}
 		if err != nil {
-			return application.Digest{}, err
+			return ports.Digest{}, err
 		}
 	}
-	var d application.Digest
+	var d ports.Digest
 	h.Sum(d[:0])
 	return d, nil
 }

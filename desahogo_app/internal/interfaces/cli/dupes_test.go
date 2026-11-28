@@ -6,25 +6,25 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	dupapp "github.com/P0ND4/desahogo/desahogo_app/internal/application/duplicates"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/duplicates"
 )
 
 type fakeDupes struct {
-	rep application.DuplicatesReport
+	rep dupapp.DuplicatesReport
 }
 
-func (f *fakeDupes) Scan(_ context.Context, cb func(application.DuplicateProgress)) (application.DuplicatesReport, error) {
-	cb(application.DuplicateProgress{Phase: "hash", FilesExamined: 42})
+func (f *fakeDupes) Scan(_ context.Context, cb func(dupapp.DuplicateProgress)) (dupapp.DuplicatesReport, error) {
+	cb(dupapp.DuplicateProgress{Phase: "hash", FilesExamined: 42})
 	return f.rep, nil
 }
 
 func dupesDeps(minSize *int64) Deps {
-	rep := application.DuplicatesReport{
+	rep := dupapp.DuplicatesReport{
 		TotalWastedBytes: 2_400_000_000,
 		FilesExamined:    4567,
-		Groups: []application.DuplicateGroup{
-			{ID: "g1", Bytes: 1_200_000_000, WastedBytes: 2_400_000_000, Files: []application.DuplicateFile{
+		Groups: []dupapp.DuplicateGroup{
+			{ID: "g1", Bytes: 1_200_000_000, WastedBytes: 2_400_000_000, Files: []dupapp.DuplicateFile{
 				{Path: "/Users/test/Movies/a.mov", Keep: true},
 				{Path: "/Users/test/Desktop/a.mov"},
 				{Path: "/Users/test/Downloads/a.mov"},
@@ -43,7 +43,7 @@ func TestDupesReport(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("code = %d", code)
 	}
-	if minSize != domain.DuplicateMinBytes {
+	if minSize != duplicates.DuplicateMinBytes {
 		t.Fatalf("default min size = %d", minSize)
 	}
 	for _, want := range []string{"1 group", "2.4 GB wasted", "4,567 files", "3 copies of 1.2 GB",
@@ -60,7 +60,7 @@ func TestDupesMinSizeAndJSON(t *testing.T) {
 	if code != ExitOK || minSize != 100_000_000 {
 		t.Fatalf("code=%d minSize=%d", code, minSize)
 	}
-	var rep application.DuplicatesReport
+	var rep dupapp.DuplicatesReport
 	if err := json.Unmarshal([]byte(out), &rep); err != nil || len(rep.Groups) != 1 {
 		t.Fatalf("err=%v rep=%+v", err, rep)
 	}

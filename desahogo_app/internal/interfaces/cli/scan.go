@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/scan"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/settings"
 )
 
 func init() {
@@ -48,7 +48,7 @@ Examples:
 `
 
 // size formats bytes the way the app does in English: "56.2 GB".
-func size(b int64) string { return domain.FormatBytes(b, "en") }
+func size(b int64) string { return settings.FormatBytes(b, "en") }
 
 func runScan(ctx context.Context, c *cli, args []string) int {
 	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
@@ -66,7 +66,7 @@ func runScan(ctx context.Context, c *cli, args []string) int {
 	}
 
 	show := c.IsTerminal && !*asJSON
-	res, err := c.Scan.Scan(ctx, roots, func(p application.ScanProgress) {
+	res, err := c.Scan.Scan(ctx, roots, func(p scan.ScanProgress) {
 		if !p.Done {
 			c.progress(show, fmt.Sprintf("Scanning… %s files, %s", formatCount(p.Files), size(p.Bytes)))
 		}

@@ -4,17 +4,17 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/scan"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/history"
 )
 
-type emptyHistoryStore struct{ application.HistoryStore }
+type emptyHistoryStore struct{ scan.HistoryStore }
 
-func (emptyHistoryStore) ListSnapshots() ([]domain.SnapshotSummary, error) { return nil, nil }
-func (emptyHistoryStore) LoadSamples() ([]domain.FreeSample, error)        { return nil, nil }
+func (emptyHistoryStore) ListSnapshots() ([]history.SnapshotSummary, error) { return nil, nil }
+func (emptyHistoryStore) LoadSamples() ([]history.FreeSample, error)        { return nil, nil }
 
 func TestHistoryReturnsEmptyListsBeforeAnyScan(t *testing.T) {
-	h := application.NewHistoryService(application.HistoryDeps{Store: emptyHistoryStore{}, Home: "/Users/you"})
+	h := scan.NewHistoryService(scan.HistoryDeps{Store: emptyHistoryStore{}, Home: "/Users/you"})
 	a := New(Deps{History: h})
 	ov, err := a.GetHistory()
 	if err != nil {
@@ -23,7 +23,7 @@ func TestHistoryReturnsEmptyListsBeforeAnyScan(t *testing.T) {
 	if ov.Snapshots == nil || ov.Samples == nil || len(ov.Snapshots) != 0 || ov.Home != "/Users/you" {
 		t.Fatalf("overview = %+v", ov)
 	}
-	if _, err := a.CompareSnapshots("", ""); !errors.Is(err, application.ErrNotEnoughSnapshots) {
+	if _, err := a.CompareSnapshots("", ""); !errors.Is(err, scan.ErrNotEnoughSnapshots) {
 		t.Fatalf("CompareSnapshots: %v", err)
 	}
 }

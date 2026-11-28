@@ -6,8 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/ports"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/recommendations"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/recommendation"
 )
 
 type applyCall struct {
@@ -16,37 +17,37 @@ type applyCall struct {
 }
 
 type fakeRecs struct {
-	report   application.RecommendationsReport
+	report   recommendations.RecommendationsReport
 	analyzed int
 	applied  []applyCall
-	result   application.RecommendationResult
+	result   recommendations.RecommendationResult
 }
 
-func (f *fakeRecs) Analyze(context.Context) (application.RecommendationsReport, error) {
+func (f *fakeRecs) Analyze(context.Context) (recommendations.RecommendationsReport, error) {
 	f.analyzed++
 	return f.report, nil
 }
 
-func (f *fakeRecs) ApplyTrash(_ context.Context, id string, paths []string) (application.RecommendationResult, error) {
+func (f *fakeRecs) ApplyTrash(_ context.Context, id string, paths []string) (recommendations.RecommendationResult, error) {
 	f.applied = append(f.applied, applyCall{id, paths})
 	return f.result, nil
 }
 
 func sampleRecs() *fakeRecs {
-	return &fakeRecs{report: application.RecommendationsReport{
+	return &fakeRecs{report: recommendations.RecommendationsReport{
 		TotalBytes: 5_300_000_000,
-		Recommendations: []application.Recommendation{
-			{ID: domain.RecDocker, Kind: domain.KindCommand, Bytes: 4_000_000_000, Permanent: true,
+		Recommendations: []recommendations.Recommendation{
+			{ID: recommendation.RecDocker, Kind: recommendation.KindCommand, Bytes: 4_000_000_000, Permanent: true,
 				Available: true, Actionable: true, Commands: []string{"docker system prune -f"}},
-			{ID: domain.RecOldDownloads, Kind: domain.KindTrash, Bytes: 1_300_000_000, Selectable: true,
-				Available: true, Actionable: true, Items: []application.RecommendationItem{
+			{ID: recommendation.RecOldDownloads, Kind: recommendation.KindTrash, Bytes: 1_300_000_000, Selectable: true,
+				Available: true, Actionable: true, Items: []recommendations.RecommendationItem{
 					{Path: "/Users/test/Downloads/a.dmg", Bytes: 1_000_000_000},
 					{Path: "/Users/test/Downloads/b.zip", Bytes: 300_000_000},
 					{Path: "/Users/test/Downloads/c.iso", Bytes: 2_000_000_000, Deselected: true},
 				}},
-			{ID: domain.RecHomebrew, Kind: domain.KindCommand, Reason: application.ReasonNotInstalled},
-			{ID: domain.RecSimRuntimes, Kind: domain.KindCommand, Bytes: 6_000_000_000, Selectable: true, Permanent: true,
-				Available: true, Actionable: true, Items: []application.RecommendationItem{
+			{ID: recommendation.RecHomebrew, Kind: recommendation.KindCommand, Reason: recommendations.ReasonNotInstalled},
+			{ID: recommendation.RecSimRuntimes, Kind: recommendation.KindCommand, Bytes: 6_000_000_000, Selectable: true, Permanent: true,
+				Available: true, Actionable: true, Items: []recommendations.RecommendationItem{
 					{Path: "iOS 17.0", Command: "xcrun simctl runtime delete ABC-123"},
 				}},
 		},
@@ -73,7 +74,7 @@ func TestRecommendListsRecommendations(t *testing.T) {
 
 func TestRecommendJSON(t *testing.T) {
 	code, out, _ := run(t, Deps{Recommendations: sampleRecs()}, "recommend", "--json")
-	var rep application.RecommendationsReport
+	var rep recommendations.RecommendationsReport
 	if err := json.Unmarshal([]byte(out), &rep); err != nil || code != ExitOK {
 		t.Fatalf("code=%d err=%v", code, err)
 	}
@@ -100,7 +101,7 @@ func TestRecommendApplyWithoutYesListsOnly(t *testing.T) {
 
 func TestRecommendApplyYesUsesGuardedTrashPath(t *testing.T) {
 	recs := sampleRecs()
-	recs.result = application.RecommendationResult{FreedBytes: 1_300_000_000, Items: 2}
+	recs.result = recommendations.RecommendationResult{FreedBytes: 1_300_000_000, Items: 2}
 	code, out, errOut := run(t, Deps{Recommendations: recs}, "recommend", "apply", "old_downloads", "--yes")
 	if code != ExitOK {
 		t.Fatalf("code=%d stderr=%q", code, errOut)
@@ -117,8 +118,8 @@ func TestRecommendApplyYesUsesGuardedTrashPath(t *testing.T) {
 func TestRecommendApplyYesExits1WhenAnItemFails(t *testing.T) {
 	for _, extra := range [][]string{nil, {"--json"}} {
 		recs := sampleRecs()
-		recs.result = application.RecommendationResult{FreedBytes: 1_000_000_000, Items: 1,
-			Failures: []application.CleanFailure{{Path: "/Users/test/Downloads/b.zip", Reason: "changed_since_analysis"}}}
+		recs.result = recommendations.RecommendationResult{FreedBytes: 1_000_000_000, Items: 1,
+			Failures: []ports.CleanFailure{{Path: "/Users/test/Downloads/b.zip", Reason: "changed_since_analysis"}}}
 		args := append([]string{"recommend", "apply", "old_downloads", "--yes"}, extra...)
 		code, out, errOut := run(t, Deps{Home: "/Users/test", Recommendations: recs}, args...)
 		if code != ExitError || len(recs.applied) != 1 {
@@ -169,9 +170,9 @@ func TestRecommendApplyRefusesPermanentCommand(t *testing.T) {
 
 func TestRecommendApplyRefusesLMStudioModels(t *testing.T) {
 	recs := sampleRecs()
-	recs.report.Recommendations = append(recs.report.Recommendations, application.Recommendation{
-		ID: domain.RecLMStudio, Kind: domain.KindTrash, Bytes: 5_000_000_000, Selectable: true,
-		Available: true, Actionable: true, Items: []application.RecommendationItem{
+	recs.report.Recommendations = append(recs.report.Recommendations, recommendations.Recommendation{
+		ID: recommendation.RecLMStudio, Kind: recommendation.KindTrash, Bytes: 5_000_000_000, Selectable: true,
+		Available: true, Actionable: true, Items: []recommendations.RecommendationItem{
 			{Path: "/Users/test/.lmstudio/models/a/b", Bytes: 5_000_000_000, Deselected: true},
 		}})
 	for _, args := range [][]string{{"recommend", "apply", "lmstudio_models"}, {"recommend", "apply", "lmstudio_models", "--yes"}} {
@@ -187,8 +188,8 @@ func TestRecommendApplyRefusesLMStudioModels(t *testing.T) {
 
 func TestRecommendApplyUnavailableExits1(t *testing.T) {
 	recs := sampleRecs()
-	recs.report.Recommendations = append(recs.report.Recommendations, application.Recommendation{
-		ID: domain.RecPackageCaches, Kind: domain.KindTrash, Reason: application.ReasonNothingToClean})
+	recs.report.Recommendations = append(recs.report.Recommendations, recommendations.Recommendation{
+		ID: recommendation.RecPackageCaches, Kind: recommendation.KindTrash, Reason: recommendations.ReasonNothingToClean})
 	code, _, errOut := run(t, Deps{Recommendations: recs}, "recommend", "apply", "package_caches", "--yes")
 	if code != ExitError || len(recs.applied) != 0 || !strings.Contains(errOut, "nothing_to_clean") {
 		t.Fatalf("code=%d applied=%v stderr=%q", code, recs.applied, errOut)

@@ -9,8 +9,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	autocleanapp "github.com/P0ND4/desahogo/desahogo_app/internal/application/autoclean"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/autoclean"
 )
 
 // DefaultPath is where the run log lives for a user's home folder.
@@ -23,35 +23,35 @@ type Store struct {
 	Path string
 }
 
-var _ application.AutoCleanStore = Store{}
+var _ autocleanapp.AutoCleanStore = Store{}
 
 // Load reads the log. A missing or corrupt file is an empty log.
-func (s Store) Load() (domain.AutoCleanLog, error) {
+func (s Store) Load() (autoclean.AutoCleanLog, error) {
 	data, err := os.ReadFile(s.Path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return domain.AutoCleanLog{Runs: []domain.AutoCleanRun{}}, nil
+		return autoclean.AutoCleanLog{Runs: []autoclean.AutoCleanRun{}}, nil
 	}
 	if err != nil {
-		return domain.AutoCleanLog{}, err
+		return autoclean.AutoCleanLog{}, err
 	}
-	var l domain.AutoCleanLog
+	var l autoclean.AutoCleanLog
 	if json.Unmarshal(data, &l) != nil {
-		return domain.AutoCleanLog{Runs: []domain.AutoCleanRun{}}, nil
+		return autoclean.AutoCleanLog{Runs: []autoclean.AutoCleanRun{}}, nil
 	}
 	if l.Runs == nil {
-		l.Runs = []domain.AutoCleanRun{}
+		l.Runs = []autoclean.AutoCleanRun{}
 	}
 	return l, nil
 }
 
 // Save writes the log atomically, keeping only the newest runs: a private
 // temporary file in the same folder is renamed over the old one.
-func (s Store) Save(l domain.AutoCleanLog) error {
-	if len(l.Runs) > domain.AutoCleanKeepRuns {
-		l.Runs = l.Runs[len(l.Runs)-domain.AutoCleanKeepRuns:]
+func (s Store) Save(l autoclean.AutoCleanLog) error {
+	if len(l.Runs) > autoclean.AutoCleanKeepRuns {
+		l.Runs = l.Runs[len(l.Runs)-autoclean.AutoCleanKeepRuns:]
 	}
 	if l.Runs == nil {
-		l.Runs = []domain.AutoCleanRun{}
+		l.Runs = []autoclean.AutoCleanRun{}
 	}
 	data, err := json.Marshal(l)
 	if err != nil {

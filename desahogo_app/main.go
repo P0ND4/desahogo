@@ -14,8 +14,16 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	autocleanapp "github.com/P0ND4/desahogo/desahogo_app/internal/application/autoclean"
+	cleanapp "github.com/P0ND4/desahogo/desahogo_app/internal/application/clean"
+	dupapp "github.com/P0ND4/desahogo/desahogo_app/internal/application/duplicates"
+	monitorapp "github.com/P0ND4/desahogo/desahogo_app/internal/application/monitor"
+	moveapp "github.com/P0ND4/desahogo/desahogo_app/internal/application/move"
+	recsapp "github.com/P0ND4/desahogo/desahogo_app/internal/application/recommendations"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/scan"
+	uninstallerapp "github.com/P0ND4/desahogo/desahogo_app/internal/application/uninstaller"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/autoclean"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/category"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/appinfo"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/autocleanlog"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/execrun"
@@ -24,7 +32,12 @@ import (
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/fswalk"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/historyfile"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/loginitem"
-	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/macos"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/macos/notify"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/macos/statusitem"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/macos/system"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/macos/trash"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/macos/volumes"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/macos/window"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/oplock"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/settingsfile"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/interfaces/desktop"
@@ -46,43 +59,43 @@ func main() {
 	}
 
 	walker := fswalk.New(runtime.NumCPU()*4, fswalk.DefaultSkips)
-	bin := macos.TrashBin{}
+	bin := trash.TrashBin{}
 	meter := fswalk.Meter{Walker: walker}
 	// Large old files never look inside ~/Library or the Trash.
 	homeWalker := fswalk.New(runtime.NumCPU()*2, append(append([]string{}, fswalk.DefaultSkips...),
 		filepath.Join(home, "Library"), filepath.Join(home, ".Trash")))
 	runner := execrun.Runner{Dirs: execrun.SearchPath(home)}
-	recommendations := application.NewRecommendationsService(application.RecommendationsDeps{
+	recommendations := recsapp.NewRecommendationsService(recsapp.RecommendationsDeps{
 		Home:       home,
 		Runner:     runner,
-		Admin:      macos.AdminRunner{},
-		FS:         macos.LocalFS{},
-		Files:      macos.LocalFS{},
+		Admin:      system.AdminRunner{},
+		FS:         system.LocalFS{},
+		Files:      system.LocalFS{},
 		Meter:      meter,
 		LargeFiles: homeWalker,
-		Purgeable:  macos.Purgeable{},
+		Purgeable:  system.Purgeable{},
 		Bin:        bin,
 		Processes:  appinfo.Processes{Runner: runner},
 		Now:        time.Now,
 	})
-	duplicates := application.NewDuplicatesService(application.DuplicatesDeps{
+	duplicates := dupapp.NewDuplicatesService(dupapp.DuplicatesDeps{
 		Home:    home,
 		Lister:  fswalk.NewLister(runtime.NumCPU() * 2),
 		Hasher:  filehash.Hasher{},
-		Clones:  macos.Clones{},
-		FS:      macos.LocalFS{},
+		Clones:  system.Clones{},
+		FS:      system.LocalFS{},
 		Bin:     bin,
 		Workers: 4,
 	})
-	classifier := domain.NewClassifier(home)
-	spaceMap := application.NewSpaceMapService(classifier, spaceMapChildren)
-	uninstaller := application.NewUninstallerService(application.UninstallerDeps{
+	classifier := category.NewClassifier(home)
+	spaceMap := scan.NewSpaceMapService(classifier, spaceMapChildren)
+	uninstaller := uninstallerapp.NewUninstallerService(uninstallerapp.UninstallerDeps{
 		Home: home,
-		Roots: []application.AppRoot{
+		Roots: []uninstallerapp.AppRoot{
 			{Path: "/Applications", Nested: true},
 			{Path: filepath.Join(home, "Applications")},
 		},
-		FS:        macos.LocalFS{},
+		FS:        system.LocalFS{},
 		Bundles:   appinfo.BundleReader{Runner: runner},
 		Meter:     meter,
 		Processes: appinfo.Processes{Runner: runner},
@@ -90,31 +103,31 @@ func main() {
 		Bin:       bin,
 		Workers:   4,
 	})
-	history := application.NewHistoryService(application.HistoryDeps{
+	history := scan.NewHistoryService(scan.HistoryDeps{
 		Store:    historyfile.Store{Dir: historyfile.DefaultDir(home)},
-		Disk:     macos.DiskStats{},
+		Disk:     system.DiskStats{},
 		DiskPath: "/",
 		Home:     home,
 		Now:      time.Now,
 	})
-	move := application.NewMoveService(application.MoveDeps{
+	move := moveapp.NewMoveService(moveapp.MoveDeps{
 		Home:      home,
-		FS:        macos.LocalFS{},
-		Inspector: macos.Volumes{Runner: runner},
+		FS:        system.LocalFS{},
+		Inspector: volumes.Volumes{Runner: runner},
 		Copier:    filecopy.Copier{Hasher: filehash.Hasher{}},
 		Bin:       bin,
 	})
-	clean := application.NewQuickCleanService(home, bin, meter)
+	clean := cleanapp.NewQuickCleanService(home, bin, meter)
 	// Notifications are posted by Desahogo itself; osascript (attributed to
 	// Script Editor, often not allowed to notify) is only a fallback.
-	notifier := desktop.NewNativeNotifier(desktop.WailsNotifications{}, macos.Notifier{Runner: runner})
+	notifier := desktop.NewNativeNotifier(desktop.WailsNotifications{}, notify.Notifier{Runner: runner})
 	// The same lock as the command line: the two never clean at once.
-	guard := &application.ActivityGuard{Process: oplock.Lock{Path: oplock.DefaultPath(home)}}
+	guard := &autocleanapp.ActivityGuard{Process: oplock.Lock{Path: oplock.DefaultPath(home)}}
 	// The automatic cleanup reads its settings and language from the monitor,
 	// which ticks it; it only ever moves allowed sources to the Trash.
-	var monitor *application.MonitorService
-	autoClean := application.NewAutoCleanService(application.AutoCleanDeps{
-		Settings: func() domain.AutoCleanSettings { return monitor.Settings().AutoClean },
+	var monitor *monitorapp.MonitorService
+	autoClean := autocleanapp.NewAutoCleanService(autocleanapp.AutoCleanDeps{
+		Settings: func() autoclean.AutoCleanSettings { return monitor.Settings().AutoClean },
 		Store:    autocleanlog.Store{Path: autocleanlog.DefaultPath(home)},
 		Quick:    clean,
 		Recs:     recommendations,
@@ -124,11 +137,11 @@ func main() {
 		Refresh:  func() { monitor.Refresh() },
 		Now:      time.Now,
 	})
-	monitor = application.NewMonitorService(application.MonitorDeps{
-		Disk:         macos.DiskStats{},
+	monitor = monitorapp.NewMonitorService(monitorapp.MonitorDeps{
+		Disk:         system.DiskStats{},
 		Path:         "/",
 		Notifier:     notifier,
-		Presenter:    macos.StatusItem{},
+		Presenter:    statusitem.StatusItem{},
 		Store:        settingsfile.Store{Path: settingsfile.DefaultPath(home)},
 		RefreshEvery: time.Minute,
 		CheckEvery:   5 * time.Minute,
@@ -140,7 +153,7 @@ func main() {
 	app := desktop.New(desktop.Deps{
 		Home:             home,
 		Roots:            []string{"/"},
-		Scan:             application.NewScanService(walker, classifier, topItems, time.Now).WithSpaceMap(spaceMap).WithHistory(history),
+		Scan:             scan.NewScanService(walker, classifier, topItems, time.Now).WithSpaceMap(spaceMap).WithHistory(history),
 		SpaceMap:         spaceMap,
 		History:          history,
 		Clean:            clean,
@@ -150,22 +163,22 @@ func main() {
 		Duplicates:       duplicates,
 		Uninstaller:      uninstaller,
 		Move:             move,
-		Disk:             macos.DiskStats{},
-		Permissions:      macos.Permissions{Home: home},
-		Reveal:           macos.RevealInFinder,
-		OpenURL:          macos.OpenURL,
-		EnableFullScreen: macos.EnableNativeFullScreen,
+		Disk:             system.DiskStats{},
+		Permissions:      system.Permissions{Home: home},
+		Reveal:           system.RevealInFinder,
+		OpenURL:          system.OpenURL,
+		EnableFullScreen: window.EnableNativeFullScreen,
 		Monitor:          monitor,
-		SetHideOnClose:   macos.SetHideOnClose,
+		SetHideOnClose:   window.SetHideOnClose,
 		LoginItem: loginitem.Agent{
 			Dir:     loginitem.DefaultDir(home),
 			Program: loginitem.ExecutablePath,
 		},
-		Foreground:        macos.MoveToForeground,
-		Background:        macos.MoveToBackground,
+		Foreground:        window.MoveToForeground,
+		Background:        window.MoveToBackground,
 		StartInBackground: background,
 	})
-	macos.SetStatusActionHandler(desktop.StatusActionHandler(app))
+	statusitem.SetStatusActionHandler(desktop.StatusActionHandler(app))
 
 	err = wails.Run(&options.App{
 		Title:     "Desahogo",

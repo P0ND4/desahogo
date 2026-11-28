@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/recommendations"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/recommendation"
 )
 
 func init() {
@@ -68,15 +68,15 @@ func runRecommend(ctx context.Context, c *cli, args []string) int {
 	default:
 		return c.usageError("recommend", "unexpected argument "+strconv.Quote(pos[2]))
 	}
-	id := domain.RecommendationID(pos[1])
+	id := recommendation.RecommendationID(pos[1])
 	known := false
-	for _, k := range domain.AllRecommendationIDs() {
+	for _, k := range recommendation.AllRecommendationIDs() {
 		known = known || k == id
 	}
 	if !known {
 		return c.usageError("recommend", fmt.Sprintf("unknown recommendation %q", pos[1]))
 	}
-	if domain.NeedsItemChoice(id) {
+	if recommendation.NeedsItemChoice(id) {
 		fmt.Fprintf(c.Stderr, "desahogo recommend: %s is not run from the command line: choose the models to remove in the app\n", id)
 		return ExitError
 	}
@@ -94,7 +94,7 @@ func (c *cli) listRecommendations(ctx context.Context, asJSON bool) int {
 	fmt.Fprintf(c.Stdout, "Recommendations: about %s can be freed\n\n", size(rep.TotalBytes))
 	for _, r := range rep.Recommendations {
 		kind := "trash"
-		if r.Kind != domain.KindTrash || domain.HasItemCommands(r.ID) {
+		if r.Kind != recommendation.KindTrash || recommendation.HasItemCommands(r.ID) {
 			kind = "command"
 			if r.Permanent {
 				kind = "permanent command"
@@ -121,24 +121,24 @@ func (c *cli) listRecommendations(ctx context.Context, asJSON bool) int {
 	return ExitOK
 }
 
-func (c *cli) applyRecommendation(ctx context.Context, id domain.RecommendationID, yes, asJSON bool) int {
+func (c *cli) applyRecommendation(ctx context.Context, id recommendation.RecommendationID, yes, asJSON bool) int {
 	rep, err := c.Recommendations.Analyze(ctx)
 	if err != nil {
 		return c.fail("recommend", err)
 	}
-	var rec application.Recommendation
+	var rec recommendations.Recommendation
 	found := false
 	for _, r := range rep.Recommendations {
 		if r.ID == id {
 			rec, found = r, true
 		}
 	}
-	trashOnly := domain.KindOf(id) == domain.KindTrash && !domain.HasItemCommands(id)
+	trashOnly := recommendation.KindOf(id) == recommendation.KindTrash && !recommendation.HasItemCommands(id)
 	if !trashOnly {
 		return c.refuseCommand(id, rec)
 	}
 	if !found || !rec.Available || !rec.Actionable {
-		reason := application.ReasonFailed
+		reason := recommendations.ReasonFailed
 		if found && rec.Reason != "" {
 			reason = rec.Reason
 		}
@@ -198,7 +198,7 @@ func (c *cli) applyRecommendation(ctx context.Context, id domain.RecommendationI
 
 // refuseCommand prints the exact commands of a command recommendation and
 // refuses to run them: permanent actions are only confirmed in the app.
-func (c *cli) refuseCommand(id domain.RecommendationID, rec application.Recommendation) int {
+func (c *cli) refuseCommand(id recommendation.RecommendationID, rec recommendations.Recommendation) int {
 	var cmds []string
 	cmds = append(cmds, rec.Commands...)
 	for _, it := range rec.Items {

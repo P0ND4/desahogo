@@ -5,7 +5,7 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/settings"
 )
 
 // Events emitted when the user picks an action in the menu bar item.
@@ -26,18 +26,18 @@ const (
 var ErrSettingsDisabled = errors.New("settings are not available")
 
 // GetSettings returns the menu bar and alert settings.
-func (a *App) GetSettings() (domain.Settings, error) {
+func (a *App) GetSettings() (settings.Settings, error) {
 	if a.deps.Monitor == nil {
-		return domain.Settings{}, ErrSettingsDisabled
+		return settings.Settings{}, ErrSettingsDisabled
 	}
 	return a.deps.Monitor.Settings(), nil
 }
 
 // SaveSettings clamps, saves and applies the settings right away. When the
 // login item cannot be changed nothing is saved.
-func (a *App) SaveSettings(s domain.Settings) (domain.Settings, error) {
+func (a *App) SaveSettings(s settings.Settings) (settings.Settings, error) {
 	if a.deps.Monitor == nil {
-		return domain.Settings{}, ErrSettingsDisabled
+		return settings.Settings{}, ErrSettingsDisabled
 	}
 	current := a.deps.Monitor.Settings()
 	if s.OpenAtLogin != current.OpenAtLogin && a.deps.LoginItem != nil {
@@ -102,7 +102,7 @@ func (a *App) showWindow() {
 
 // applyWindowSettings makes closing the window hide the app while it is kept
 // in the menu bar.
-func (a *App) applyWindowSettings(s domain.Settings) {
+func (a *App) applyWindowSettings(s settings.Settings) {
 	if a.deps.SetHideOnClose != nil {
 		a.deps.SetHideOnClose(s.KeepInMenuBar)
 	}

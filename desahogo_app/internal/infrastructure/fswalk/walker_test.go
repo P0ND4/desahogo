@@ -7,7 +7,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/ports"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/fswalk"
 )
 
@@ -26,7 +26,7 @@ func collect(t *testing.T, w *fswalk.Walker, roots ...string) (map[string]int64,
 	files := map[string]int64{}
 	var errs []string
 	err := w.Walk(context.Background(), roots,
-		func(r application.FileRecord) { files[r.Path] = r.Size },
+		func(r ports.FileRecord) { files[r.Path] = r.Size },
 		func(p string, _ error) { errs = append(errs, p) })
 	if err != nil {
 		t.Fatalf("walk: %v", err)
@@ -119,7 +119,7 @@ func TestWalkStopsWhenCancelled(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	err := fswalk.New(4, nil).Walk(ctx, []string{root}, func(application.FileRecord) {}, func(string, error) {})
+	err := fswalk.New(4, nil).Walk(ctx, []string{root}, func(ports.FileRecord) {}, func(string, error) {})
 	if err != context.Canceled {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}

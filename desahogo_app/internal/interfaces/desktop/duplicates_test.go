@@ -7,7 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/duplicates"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/ports"
 )
 
 func TestDuplicateBindingsWithoutServiceFailSafely(t *testing.T) {
@@ -25,7 +26,7 @@ func TestDuplicateBindingsWithoutServiceFailSafely(t *testing.T) {
 type blockingLister struct{}
 
 func (blockingLister) List(ctx context.Context, _ []string, _ int64, _ func(string) bool,
-	_ func(application.FileEntry), _ func(string, error)) error {
+	_ func(ports.FileEntry), _ func(string, error)) error {
 	<-ctx.Done()
 	return ctx.Err()
 }
@@ -48,7 +49,7 @@ func (r *recorder) emit(name string, _ ...interface{}) {
 func TestDuplicateScanRejectsASecondScanAndCanBeCancelled(t *testing.T) {
 	rec := &recorder{done: make(chan struct{})}
 	a := New(Deps{
-		Duplicates: application.NewDuplicatesService(application.DuplicatesDeps{Home: "/nonexistent", Lister: blockingLister{}}),
+		Duplicates: duplicates.NewDuplicatesService(duplicates.DuplicatesDeps{Home: "/nonexistent", Lister: blockingLister{}}),
 		Emit:       rec.emit,
 	})
 	if err := a.StartDuplicateScan(); err != nil {

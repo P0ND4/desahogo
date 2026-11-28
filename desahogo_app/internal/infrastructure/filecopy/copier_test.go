@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/ports"
 )
 
 var stamp = time.Date(2024, 3, 4, 5, 6, 7, 0, time.UTC)
@@ -56,9 +56,9 @@ func TestPlanMeasuresRegularFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := application.CopyPlan{Bytes: 3<<20 + 17 + 1000 + 10, Files: 4, LargestFile: 3<<20 + 17,
+	want := ports.CopyPlan{Bytes: 3<<20 + 17 + 1000 + 10, Files: 4, LargestFile: 3<<20 + 17,
 		Fingerprint: plan.Fingerprint}
-	if plan != want || plan.Fingerprint == (application.Digest{}) {
+	if plan != want || plan.Fingerprint == (ports.Digest{}) {
 		t.Fatalf("plan = %+v, want %+v", plan, want)
 	}
 }
@@ -66,8 +66,8 @@ func TestPlanMeasuresRegularFiles(t *testing.T) {
 func TestCopyFolderPreservesContentModesTimesAndSymlinks(t *testing.T) {
 	src := tree(t)
 	dst := filepath.Join(t.TempDir(), "Trip")
-	var last application.CopyProgress
-	rep, err := Copier{}.Copy(context.Background(), src, dst, func(p application.CopyProgress) { last = p })
+	var last ports.CopyProgress
+	rep, err := Copier{}.Copy(context.Background(), src, dst, func(p ports.CopyProgress) { last = p })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestFingerprintChangesWhenTheTreeChanges(t *testing.T) {
 		func() { write(t, filepath.Join(src, "empty.txt"), []byte("now with data"), 0o644) },
 		func() { _ = os.Remove(filepath.Join(src, "link")) },
 	}
-	seen := map[application.Digest]bool{plan.Fingerprint: true}
+	seen := map[ports.Digest]bool{plan.Fingerprint: true}
 	for i, change := range changes {
 		change()
 		p, err := Copier{}.Plan(ctx, src)
@@ -144,7 +144,7 @@ func TestCopySingleFile(t *testing.T) {
 	src := filepath.Join(dir, "movie.mp4")
 	write(t, src, bytes.Repeat([]byte("m"), 2<<20), 0o640)
 	dst := filepath.Join(t.TempDir(), "movie.mp4")
-	rep, err := Copier{}.Copy(context.Background(), src, dst, func(application.CopyProgress) {})
+	rep, err := Copier{}.Copy(context.Background(), src, dst, func(ports.CopyProgress) {})
 	if err != nil || rep.Files != 1 || rep.Bytes != 2<<20 {
 		t.Fatalf("rep = %+v, err = %v", rep, err)
 	}
@@ -159,7 +159,7 @@ func TestCopyRefusesAnExistingDestination(t *testing.T) {
 	dst := t.TempDir() // exists
 	marker := filepath.Join(dst, "keep.txt")
 	write(t, marker, []byte("x"), 0o644)
-	if _, err := (Copier{}).Copy(context.Background(), src, dst, func(application.CopyProgress) {}); !errors.Is(err, os.ErrExist) {
+	if _, err := (Copier{}).Copy(context.Background(), src, dst, func(ports.CopyProgress) {}); !errors.Is(err, os.ErrExist) {
 		t.Fatalf("err = %v, want exists", err)
 	}
 	if _, err := os.Stat(marker); err != nil {
@@ -214,7 +214,7 @@ func TestVerificationFailureRemovesThePartialCopyAndKeepsTheSource(t *testing.T)
 		}
 		return w
 	}}
-	_, err := c.Copy(context.Background(), src, dst, func(application.CopyProgress) {})
+	_, err := c.Copy(context.Background(), src, dst, func(ports.CopyProgress) {})
 	if !errors.Is(err, ErrVerification) {
 		t.Fatalf("err = %v, want verification failure", err)
 	}
@@ -243,7 +243,7 @@ func TestCancelMidCopyRemovesOnlyCreatedPaths(t *testing.T) {
 	dst := filepath.Join(vol, "Trip")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	_, err := Copier{}.Copy(ctx, src, dst, func(p application.CopyProgress) {
+	_, err := Copier{}.Copy(ctx, src, dst, func(p ports.CopyProgress) {
 		if p.BytesCopied > 1<<20 {
 			cancel()
 		}
@@ -273,7 +273,7 @@ func TestCleanupKeepsForeignFilesAddedInsideTheCopy(t *testing.T) {
 		}
 		return w
 	}}
-	if _, err := c.Copy(context.Background(), src, dst, func(application.CopyProgress) {}); err == nil {
+	if _, err := c.Copy(context.Background(), src, dst, func(ports.CopyProgress) {}); err == nil {
 		t.Fatal("expected failure")
 	}
 	if _, err := os.Stat(foreign); err != nil {
@@ -296,7 +296,7 @@ func TestSocketsAreSkippedWithAWarning(t *testing.T) {
 	}
 	defer l.Close()
 	dst := filepath.Join(dir, "d")
-	rep, err := Copier{}.Copy(context.Background(), src, dst, func(application.CopyProgress) {})
+	rep, err := Copier{}.Copy(context.Background(), src, dst, func(ports.CopyProgress) {})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,7 +319,7 @@ func TestSourceChangedDuringCopyFails(t *testing.T) {
 		_ = f.Close()
 		return w
 	}}
-	if _, err := c.Copy(context.Background(), src, dst, func(application.CopyProgress) {}); err == nil {
+	if _, err := c.Copy(context.Background(), src, dst, func(ports.CopyProgress) {}); err == nil {
 		t.Fatal("a source that changed while copying must fail")
 	}
 	if _, err := os.Lstat(dst); !os.IsNotExist(err) {

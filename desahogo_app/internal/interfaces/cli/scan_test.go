@@ -7,19 +7,19 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
-	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application/scan"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain/category"
 )
 
 type fakeScanner struct {
-	res      application.ScanResult
+	res      scan.ScanResult
 	err      error
-	progress []application.ScanProgress
+	progress []scan.ScanProgress
 	roots    []string
 	calls    int
 }
 
-func (f *fakeScanner) Scan(_ context.Context, roots []string, cb func(application.ScanProgress)) (application.ScanResult, error) {
+func (f *fakeScanner) Scan(_ context.Context, roots []string, cb func(scan.ScanProgress)) (scan.ScanResult, error) {
 	f.calls++
 	f.roots = roots
 	for _, p := range f.progress {
@@ -41,16 +41,16 @@ func (f *fakeDisk) Usage(path string) (int64, int64, error) {
 
 // run executes the CLI against d and returns the exit code, stdout and stderr.
 
-func sampleScan() application.ScanResult {
-	return application.ScanResult{
-		Report: domain.Report{
+func sampleScan() scan.ScanResult {
+	return scan.ScanResult{
+		Report: category.Report{
 			TotalBytes: 3_500_000_000,
 			TotalFiles: 1234,
-			Categories: []domain.CategoryUsage{
-				{Category: domain.Category{ID: "apps", Name: "Applications"}, Bytes: 2_500_000_000, Files: 1000},
-				{Category: domain.Category{ID: "caches", Name: "Caches"}, Bytes: 1_000_000_000, Files: 234},
+			Categories: []category.CategoryUsage{
+				{Category: category.Category{ID: "apps", Name: "Applications"}, Bytes: 2_500_000_000, Files: 1000},
+				{Category: category.Category{ID: "caches", Name: "Caches"}, Bytes: 1_000_000_000, Files: 234},
 			},
-			LargestFiles: []domain.Item{
+			LargestFiles: []category.Item{
 				{Path: "/Users/test/Movies/a.mov", Name: "a.mov", Bytes: 900_000_000},
 				{Path: "/Users/test/b.iso", Name: "b.iso", Bytes: 500_000_000},
 				{Path: "/Library/c.pkg", Name: "c.pkg", Bytes: 100_000_000},
@@ -160,7 +160,7 @@ func TestScanJSON(t *testing.T) {
 }
 
 func TestScanProgressOnlyOnTerminal(t *testing.T) {
-	progress := []application.ScanProgress{{Files: 5000, Bytes: 2_000_000}, {Files: 6000, Done: true}}
+	progress := []scan.ScanProgress{{Files: 5000, Bytes: 2_000_000}, {Files: 6000, Done: true}}
 	_, _, errOut := run(t, Deps{Scan: &fakeScanner{res: sampleScan(), progress: progress}, Roots: []string{"/"}, IsTerminal: true}, "scan")
 	if !strings.Contains(errOut, "Scanning… 5,000 files, 2 MB") {
 		t.Fatalf("terminal: stderr = %q", errOut)
