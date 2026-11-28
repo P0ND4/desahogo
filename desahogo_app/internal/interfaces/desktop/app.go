@@ -195,8 +195,14 @@ func (a *App) MoveToTrash(path string) error {
 	return nil
 }
 
-// EmptyTrash permanently deletes the Trash contents.
+// EmptyTrash permanently deletes the Trash contents. Like every cleanup it is
+// refused while the automatic cleanup runs.
 func (a *App) EmptyTrash() error {
+	end, err := a.deps.Guard.BeginManual()
+	if err != nil {
+		return err
+	}
+	defer end()
 	defer a.refreshStatus()
 	return a.deps.Clean.EmptyTrash()
 }
