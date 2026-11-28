@@ -17,6 +17,7 @@ import {Button} from '../components/atoms/Button'
 import {OverviewContainer} from './OverviewContainer'
 import {RecommendationsContainer} from './RecommendationsContainer'
 import {DuplicatesContainer} from './DuplicatesContainer'
+import {UninstallerContainer} from './UninstallerContainer'
 
 const SIDEBAR_ITEMS: readonly SidebarItem[] = [
   {id: 'overview', icon: 'home'},
@@ -49,6 +50,7 @@ export function AppContainer() {
     if (/protected/i.test(raw)) return t('errors.protected')
     if (/at least one copy/i.test(raw)) return t('errors.lastCopy')
     if (/already running/i.test(raw)) return t('errors.scanRunning')
+    if (/app is running/i.test(raw)) return t('errors.appRunning')
     return raw
   }, [t])
 
@@ -74,6 +76,9 @@ export function AppContainer() {
       case 'duplicates':
         return <DuplicatesContainer home={overview?.home ?? ''} notify={notify} describeError={describeError}
                                     onChanged={() => void refresh()}/>
+      case 'uninstaller':
+        return <UninstallerContainer home={overview?.home ?? ''} notify={notify} describeError={describeError}
+                                     onChanged={() => void refresh()}/>
       case 'spaceMap':
         return placeholder(t('placeholder.spaceMap'), scan.result ? undefined : {
           notice: t('placeholder.spaceMapNeedsScan'),
