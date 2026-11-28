@@ -33,10 +33,17 @@ func (a *App) GetSettings() (domain.Settings, error) {
 	return a.deps.Monitor.Settings(), nil
 }
 
-// SaveSettings clamps, saves and applies the settings right away.
+// SaveSettings clamps, saves and applies the settings right away. When the
+// login item cannot be changed nothing is saved.
 func (a *App) SaveSettings(s domain.Settings) (domain.Settings, error) {
 	if a.deps.Monitor == nil {
 		return domain.Settings{}, ErrSettingsDisabled
+	}
+	current := a.deps.Monitor.Settings()
+	if s.OpenAtLogin != current.OpenAtLogin && a.deps.LoginItem != nil {
+		if err := a.deps.LoginItem.SetEnabled(s.OpenAtLogin); err != nil {
+			return current, err
+		}
 	}
 	saved, err := a.deps.Monitor.SaveSettings(a.context(), s)
 	if err != nil {
@@ -78,6 +85,9 @@ func (a *App) handleStatusAction(action string) {
 }
 
 func (a *App) showWindow() {
+	if a.deps.Foreground != nil {
+		a.deps.Foreground()
+	}
 	if a.deps.ShowWindow != nil {
 		a.deps.ShowWindow()
 		return

@@ -62,6 +62,15 @@ type Deps struct {
 	// Guard keeps manual scans and cleanups apart from the automatic cleanup,
 	// and cleanups apart from other Desahogo processes. Optional.
 	Guard *application.ActivityGuard
+	// LoginItem opens Desahogo hidden in the menu bar at login. Optional.
+	LoginItem application.LoginItem
+	// Foreground restores the Dock icon before the window is shown, and
+	// Background hides the app to the menu bar without a Dock icon. Optional.
+	Foreground func()
+	Background func()
+	// StartInBackground hides the app to the menu bar once the UI is ready
+	// (launched at login, see StartsInBackground).
+	StartInBackground bool
 	// ShowWindow and Quit default to the Wails runtime; tests replace them.
 	ShowWindow func()
 	Quit       func()
@@ -93,7 +102,9 @@ func New(d Deps) *App { return &App{deps: d} }
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
 	if a.deps.Monitor != nil {
-		a.applyWindowSettings(a.deps.Monitor.Settings())
+		s := a.deps.Monitor.Settings()
+		a.applyWindowSettings(s)
+		a.syncLoginItem(s.OpenAtLogin)
 		go a.deps.Monitor.Run(ctx)
 	}
 }
@@ -102,6 +113,9 @@ func (a *App) Startup(ctx context.Context) {
 func (a *App) DomReady(context.Context) {
 	if a.deps.EnableFullScreen != nil {
 		a.deps.EnableFullScreen()
+	}
+	if a.deps.StartInBackground && a.deps.Background != nil {
+		a.deps.Background()
 	}
 }
 

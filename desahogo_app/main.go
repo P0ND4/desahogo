@@ -23,6 +23,7 @@ import (
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/filehash"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/fswalk"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/historyfile"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/loginitem"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/macos"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/oplock"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/settingsfile"
@@ -134,6 +135,8 @@ func main() {
 		Sampler:      history,
 		AutoClean:    autoClean,
 	})
+	// Launched at login, Desahogo starts hidden in the menu bar.
+	background := desktop.StartsInBackground(os.Args[1:], monitor.Settings())
 	app := desktop.New(desktop.Deps{
 		Home:             home,
 		Roots:            []string{"/"},
@@ -154,6 +157,13 @@ func main() {
 		EnableFullScreen: macos.EnableNativeFullScreen,
 		Monitor:          monitor,
 		SetHideOnClose:   macos.SetHideOnClose,
+		LoginItem: loginitem.Agent{
+			Dir:     loginitem.DefaultDir(home),
+			Program: loginitem.ExecutablePath,
+		},
+		Foreground:        macos.MoveToForeground,
+		Background:        macos.MoveToBackground,
+		StartInBackground: background,
 	})
 	macos.SetStatusActionHandler(desktop.StatusActionHandler(app))
 
@@ -175,6 +185,7 @@ func main() {
 		// Closing the window hides the app while it is kept in the menu bar;
 		// SaveSettings changes this at runtime.
 		HideWindowOnClose: monitor.Settings().KeepInMenuBar,
+		StartHidden:       background,
 		Menu:              desktop.ApplicationMenu(app),
 		Bind:              []interface{}{app},
 		Mac: &mac.Options{
