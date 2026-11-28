@@ -181,3 +181,41 @@ export interface DuplicatesTrashResult {
   /** The scan result without the moved copies. */
   report: DuplicatesReport
 }
+
+export interface InstalledApp {
+  path: string
+  name: string
+  bundleId: string
+  version: string
+  /** Bundle size on disk, or -1 until measured. */
+  bytes: number
+  /** Last time the app was opened (Unix ms), or 0 when unknown. */
+  lastUsedMs: number
+  running: boolean
+  /** False when the safety guard does not allow moving the bundle to the Trash. */
+  removable: boolean
+}
+
+export type LeftoverKind =
+  | 'support' | 'caches' | 'preferences' | 'containers' | 'groupContainers' | 'savedState' | 'webData' | 'logs'
+  | 'launchAgents'
+
+export interface AppLeftover {
+  path: string
+  kind: LeftoverKind | string
+  bytes: number
+}
+
+export interface AppDetail {
+  app: InstalledApp
+  leftovers: AppLeftover[]
+  /** Bundle plus every leftover. */
+  totalBytes: number
+}
+
+export interface UninstallResult {
+  appMoved: boolean
+  movedBytes: number
+  movedItems: number
+  failures: CleanFailure[]
+}

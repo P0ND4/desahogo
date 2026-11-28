@@ -1,6 +1,7 @@
 // Fictitious data used when the UI runs in a plain browser (no Wails runtime).
 // It powers `npm run dev` previews and the README screenshots.
 import type {
+  AppDetail, AppLeftover, InstalledApp, UninstallResult,
   CategoryUsage, CleanPreview, CleanResult, DuplicateFile, DuplicateGroup, DuplicateProgress, DuplicatesReport,
   DuplicatesTrashResult, Item, Overview, Recommendation, RecommendationItem, RecommendationsReport, ScanProgress,
   ScanResult,
@@ -250,4 +251,64 @@ export function demoTrashDuplicates(report: DuplicatesReport, paths: string[]): 
     return files.length < 2 ? [] : [{...g, files, wastedBytes: g.bytes * (files.length - 1), cloned: files.some(f => f.cloned)}]
   })
   return {movedBytes, movedItems: paths.length, failures: [], report: duplicatesReport(groups)}
+}
+
+// Uninstaller: fictitious apps and leftovers.
+
+const demoApp = (file: string, bundleId: string, version: string, gb: number, usedDaysAgo: number | null,
+  extra: Partial<InstalledApp> = {}): InstalledApp => ({
+  path: `/Applications/${file}.app`, name: file, bundleId, version, bytes: gb * GB,
+  lastUsedMs: usedDaysAgo === null ? 0 : DEMO_NOW - usedDaysAgo * DAY, running: false, removable: true, ...extra,
+})
+
+const demoAppList: InstalledApp[] = [
+  demoApp('Cascade IDE', 'dev.cascade.ide', '2026.2', 4.12, 1, {running: true}),
+  demoApp('Lumen Studio', 'com.lumenstudio.app', '5.3.1', 2.86, 96),
+  demoApp('Waveform', 'io.waveform.daw', '11.0', 2.31, 240),
+  demoApp('Orbit Browser', 'net.orbit.browser', '131.0.2', 0.74, 0),
+  demoApp('Atlas Maps', 'com.atlasmaps.desktop', '3.8', 0.52, 430),
+  demoApp('Quill', 'app.quill.writer', '2.14', 0.31, 12),
+  demoApp('Pocket Terminal', 'sh.pocket.terminal', '1.9.4', 0.18, 3),
+  demoApp('Driftwood VPN', 'com.driftwood.vpn', '6.2', 0.09, null),
+  demoApp('Fable Player', 'org.fable.player', '3.0.21', 0.16, 610, {path: '/Applications/Media/Fable Player.app', removable: false}),
+  demoApp('Snapgrid', 'com.snapgrid.mac', '4.1', 0.05, 58, {path: `${HOME}/Applications/Snapgrid.app`}),
+]
+
+export const demoApps: InstalledApp[] = demoAppList.map(a => ({...a, bytes: -1}))
+
+export const demoAppSizes: Record<string, number> = Object.fromEntries(demoAppList.map(a => [a.path, a.bytes]))
+
+const LIB = `${HOME}/Library`
+const lo = (path: string, kind: AppLeftover['kind'], mb: number): AppLeftover => ({path: `${LIB}/${path}`, kind, bytes: mb * MB})
+
+const demoLeftovers: Record<string, AppLeftover[]> = {
+  'dev.cascade.ide': [
+    lo('Application Support/Cascade IDE', 'support', 1840), lo('Caches/dev.cascade.ide', 'caches', 612),
+    lo('Logs/Cascade IDE', 'logs', 38), lo('Saved Application State/dev.cascade.ide.savedState', 'savedState', 0.4),
+    lo('Preferences/dev.cascade.ide.plist', 'preferences', 0.02),
+  ],
+  'com.lumenstudio.app': [
+    lo('Containers/com.lumenstudio.app', 'containers', 3420), lo('Group Containers/7QX2M4LUMN.com.lumenstudio.app', 'groupContainers', 860),
+    lo('Caches/com.lumenstudio.app', 'caches', 214), lo('HTTPStorages/com.lumenstudio.app', 'webData', 1.2),
+    lo('Preferences/com.lumenstudio.app.plist', 'preferences', 0.05),
+    lo('LaunchAgents/com.lumenstudio.app.updater.plist', 'launchAgents', 0.004),
+  ],
+  'io.waveform.daw': [
+    lo('Application Support/Waveform', 'support', 5210), lo('Caches/io.waveform.daw', 'caches', 96),
+    lo('Preferences/io.waveform.daw.plist', 'preferences', 0.03),
+  ],
+}
+
+export function demoAppDetail(path: string): AppDetail {
+  const app = demoAppList.find(a => a.path === path) ?? demoAppList[0]
+  const leftovers = demoLeftovers[app.bundleId] ?? [
+    lo(`Caches/${app.bundleId}`, 'caches', 42), lo(`Preferences/${app.bundleId}.plist`, 'preferences', 0.01),
+  ]
+  return {app, leftovers, totalBytes: app.bytes + leftovers.reduce((s, l) => s + l.bytes, 0)}
+}
+
+export function demoUninstall(path: string, leftovers: string[]): UninstallResult {
+  const d = demoAppDetail(path)
+  const moved = d.leftovers.filter(l => leftovers.includes(l.path))
+  return {appMoved: true, movedBytes: d.app.bytes + moved.reduce((s, l) => s + l.bytes, 0), movedItems: 1 + moved.length, failures: []}
 }

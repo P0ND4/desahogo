@@ -3,13 +3,14 @@
 import * as App from '../../wailsjs/go/desktop/App'
 import {EventsOn, WindowToggleMaximise} from '../../wailsjs/runtime/runtime'
 import type {
-  CleanPreview, CleanResult, DuplicateProgress, DuplicatesReport, DuplicatesTrashResult, Overview, RecommendationResult,
-  RecommendationsReport, ScanProgress, ScanResult,
+  AppDetail, CleanPreview, CleanResult, DuplicateProgress, DuplicatesReport, DuplicatesTrashResult, InstalledApp, Overview,
+  RecommendationResult, RecommendationsReport, ScanProgress, ScanResult, UninstallResult,
 } from './types'
 import {parseSection, type SectionId} from './navigation'
 import {
   demoCleanResult, demoDuplicateProgress, demoDuplicates, demoNoDuplicates, demoOverview, demoPreview, demoProgress,
-  demoRecommendationBytes, demoRecommendations, demoResult, demoScanStartedAgoMs, demoTrashDuplicates,
+  demoRecommendationBytes, demoRecommendations, demoResult, demoScanStartedAgoMs, demoTrashDuplicates, demoAppDetail,
+  demoAppSizes, demoApps, demoUninstall,
 } from './demo'
 
 export interface Backend {
@@ -35,6 +36,14 @@ export interface Backend {
   onDuplicatesDone(cb: (r: DuplicatesReport) => void): () => void
   onDuplicatesError(cb: (message: string) => void): () => void
   onDuplicatesCancelled(cb: () => void): () => void
+  /** Lists the apps the user can remove, without sizes (fast). */
+  listApps(): Promise<InstalledApp[]>
+  /** Sizes of the apps from the last listApps, by path (slower). */
+  measureApps(): Promise<Record<string, number>>
+  /** Read-only: what an app keeps in the user's Library. */
+  getAppLeftovers(appPath: string): Promise<AppDetail>
+  /** Moves the app and the chosen leftovers to the Trash; the backend only accepts paths it found. */
+  uninstallApp(appPath: string, leftovers: string[]): Promise<UninstallResult>
   /** Localizes native menus. */
   setLanguage(lang: string): Promise<void>
   toggleMaximise(): void
@@ -62,6 +71,10 @@ const wailsBackend: Backend = {
   onDuplicatesDone: cb => EventsOn('duplicates:done', cb),
   onDuplicatesError: cb => EventsOn('duplicates:error', cb),
   onDuplicatesCancelled: cb => EventsOn('duplicates:cancelled', cb),
+  listApps: () => App.ListApps(),
+  measureApps: () => App.MeasureApps(),
+  getAppLeftovers: path => App.GetAppLeftovers(path),
+  uninstallApp: (path, leftovers) => App.UninstallApp(path, leftovers),
   setLanguage: lang => App.SetLanguage(lang),
   toggleMaximise: () => WindowToggleMaximise(),
   onScanProgress: cb => EventsOn('scan:progress', cb),
@@ -81,6 +94,7 @@ function createDemoBackend(): Backend {
     cancelled: new Set<() => void>(), timers: [] as ReturnType<typeof setTimeout>[], report: demoDuplicates,
   }
   const on = <T>(set: Set<T>, cb: T) => (set.add(cb), () => void set.delete(cb))
+  const removedApps = new Set<string>()
   return {
     getOverview: async () => demoOverview,
     startScan: async () => {
@@ -127,6 +141,17 @@ function createDemoBackend(): Backend {
     onDuplicatesDone: cb => on(dup.done, cb),
     onDuplicatesError: () => () => {},
     onDuplicatesCancelled: cb => on(dup.cancelled, cb),
+    listApps: async () => {
+      await wait(demoUninstallerParam === 'loading' ? 60_000 : 500)
+      return demoUninstallerParam === 'empty' ? [] : demoApps.filter(a => !removedApps.has(a.path))
+    },
+    measureApps: async () => (await wait(900), demoAppSizes),
+    getAppLeftovers: async path => (await wait(300), demoAppDetail(path)),
+    uninstallApp: async (path, leftovers) => {
+      await wait(800)
+      removedApps.add(path)
+      return demoUninstall(path, leftovers)
+    },
     setLanguage: async () => {},
     toggleMaximise: () => {},
     onScanProgress: cb => (listeners.progress.add(cb), () => listeners.progress.delete(cb)),
@@ -179,6 +204,14 @@ export const demoDuplicatesInitial = (() => {
   if (demoScene === 'done' || demoScene === 'clean' || demoScene === 'cleaned') return {...none, report: demoDuplicates}
   return none
 })()
+
+/**
+ * Demo state of the Uninstaller section: `&apps=loading|empty|detail|confirm`. `detail` opens the
+ * largest app's leftovers and `confirm` also opens the Trash confirmation.
+ */
+export const demoUninstallerParam: string | null = inWails
+  ? null
+  : new URLSearchParams(window.location.search).get('apps')
 
 export function errorMessage(e: unknown): string {
   if (typeof e === 'string') return e
