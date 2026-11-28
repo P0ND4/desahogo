@@ -19,10 +19,13 @@ interface CategoryDetailProps {
   onTab: (id: string) => void
   onReveal: (path: string) => void
   onTrash: (path: string) => void
+  /** Offers "Move to external drive…" on the items it accepts. */
+  onMove?: (item: Item) => void
+  canMove?: (item: Item) => boolean
 }
 
 export function CategoryDetail(props: CategoryDetailProps) {
-  const {title, description, icon, color, bytes, files, items, home, tabs, activeTab, onTab, onReveal, onTrash} = props
+  const {title, description, icon, color, bytes, files, items, home, tabs, activeTab, onTab, onReveal, onTrash, onMove, canMove} = props
   const {t, locale} = useI18n()
   const max = items[0]?.bytes ?? 0
   const listTotal = items.reduce((s, i) => s + i.bytes, 0)
@@ -57,7 +60,8 @@ export function CategoryDetail(props: CategoryDetailProps) {
         ) : (
           items.map((it, i) => (
             <ItemRow key={it.path} item={it} rank={i + 1} max={max} listTotal={listTotal} home={home} color={color}
-                     onReveal={onReveal} onTrash={onTrash}/>
+                     onReveal={onReveal} onTrash={onTrash}
+                     onMove={onMove && (!canMove || canMove(it)) ? onMove : undefined}/>
           ))
         )}
       </div>

@@ -1,7 +1,9 @@
 import {useCallback, useEffect, useMemo, useState} from 'react'
 import {backend, errorMessage} from '../lib/backend'
-import {breadcrumbs, parentPath} from '../lib/spacemap'
-import type {SpaceItem} from '../lib/types'
+import {breadcrumbs, isTrashable, parentPath} from '../lib/spacemap'
+import type {MoveResult, SpaceItem} from '../lib/types'
+import {canMoveToDrive, type MoveCandidate} from '../lib/move'
+import {MoveToDriveContainer} from './MoveToDriveContainer'
 import {formatBytes, formatCount} from '../lib/format'
 import {itemKey} from '../lib/spacemapKeys'
 import {useI18n} from '../i18n/I18nProvider'
@@ -28,6 +30,7 @@ export function SpaceMapContainer({home, notify, describeError, onChanged}: Spac
   const scan = useSharedScan()
   const map = useSpaceMap(scan.result)
   const [hovered, setHovered] = useState<string | null>(null)
+  const [moving, setMoving] = useState<MoveCandidate[] | null>(null)
   const {folder, up, open} = map
 
   useEffect(() => {
@@ -64,6 +67,19 @@ export function SpaceMapContainer({home, notify, describeError, onChanged}: Spac
       notify('error', describeError(errorMessage(e)) ?? t('errors.generic'))
     }
   }, [map, scan, onChanged, notify, describeError, t, locale])
+
+  const canMove = useCallback((item: SpaceItem) => isTrashable(item) && canMoveToDrive(item.path, home), [home])
+  const startMove = useCallback((item: SpaceItem) => {
+    setMoving([{path: item.path, name: item.name, bytes: item.bytes, isFolder: true}])
+  }, [])
+  const moved = useCallback((r: MoveResult, volumeName: string) => {
+    r.moved.forEach(m => {
+      map.forget(m.source)
+      scan.forgetItem(m.source)
+    })
+    onChanged()
+    notify('success', t('move.toast', {size: formatBytes(r.movedBytes, locale), volume: volumeName}))
+  }, [map, scan, onChanged, notify, t, locale])
 
   const select = useCallback((item: SpaceItem) => {
     const key = itemKey(item)
@@ -121,8 +137,10 @@ export function SpaceMapContainer({home, notify, describeError, onChanged}: Spac
         </div>
         <SpaceMapPanel folder={folder} folderLabel={folderLabel} home={home} labelOf={labelOf} highlighted={hovered}
                        selected={map.selected} onHover={setHovered} onOpen={item => void open(item.path)} onSelect={select}
-                       onReveal={reveal} onTrash={item => void trash(item)}/>
+                       onReveal={reveal} onTrash={item => void trash(item)}
+                       onMove={startMove} canMove={canMove}/>
       </div>
+      {moving && <MoveToDriveContainer items={moving} home={home} onMoved={moved} onClose={() => setMoving(null)}/>}
     </div>
   )
 }

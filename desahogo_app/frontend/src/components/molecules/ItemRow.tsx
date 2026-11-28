@@ -14,9 +14,11 @@ interface ItemRowProps {
   color: string
   onReveal: (path: string) => void
   onTrash: (path: string) => void
+  /** Offers "Move to external drive…" when set. */
+  onMove?: (item: Item) => void
 }
 
-export function ItemRow({item, rank, max, listTotal, home, color, onReveal, onTrash}: ItemRowProps) {
+export function ItemRow({item, rank, max, listTotal, home, color, onReveal, onTrash, onMove}: ItemRowProps) {
   const {t, locale} = useI18n()
   const [confirming, setConfirming] = useState(false)
 
@@ -52,6 +54,12 @@ export function ItemRow({item, rank, max, listTotal, home, color, onReveal, onTr
                 className="no-drag size-8 grid place-items-center rounded-lg text-muted hover:text-text hover:bg-white/10 cursor-default">
           <Icon name="eye" size={16}/>
         </button>
+        {onMove && (
+          <button title={t('move.action')} aria-label={t('move.action')} onClick={() => onMove(item)}
+                  className="no-drag size-8 grid place-items-center rounded-lg text-muted hover:text-blue hover:bg-blue/10 cursor-default">
+            <Icon name="drive" size={16}/>
+          </button>
+        )}
         <button
           title={t('results.moveToTrash')}
           aria-label={t('results.moveToTrash')}
