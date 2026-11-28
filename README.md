@@ -152,7 +152,8 @@ README on `main`), add an SSH deploy key with write access to it, and store the 
 
 ## Contributing
 
-Issues and pull requests are welcome. Please keep the safety rules intact: Desahogo must never permanently
+Issues and pull requests are welcome. `main` is protected: fork the repo or create a branch, open a pull
+request, make sure CI passes and wait for the maintainer's review. Please keep the safety rules intact: Desahogo must never permanently
 delete anything without an explicit user action, and quick clean only targets data that rebuilds itself.
 
 ## License
