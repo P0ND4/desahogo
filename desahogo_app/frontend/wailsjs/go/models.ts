@@ -1022,6 +1022,31 @@ export namespace domain {
 		    return a;
 		}
 	}
+	
+	export class Volume {
+	    name: string;
+	    mount: string;
+	    fsType: string;
+	    totalBytes: number;
+	    freeBytes: number;
+	    network: boolean;
+	    warnings: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Volume(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.mount = source["mount"];
+	        this.fsType = source["fsType"];
+	        this.totalBytes = source["totalBytes"];
+	        this.freeBytes = source["freeBytes"];
+	        this.network = source["network"];
+	        this.warnings = source["warnings"];
+	    }
+	}
 
 }
 

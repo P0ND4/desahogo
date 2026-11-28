@@ -8,6 +8,8 @@ export function ApplyRecommendation(arg1:string,arg2:Array<string>):Promise<appl
 
 export function CancelDuplicateScan():Promise<void>;
 
+export function CancelMove():Promise<void>;
+
 export function CancelScan():Promise<void>;
 
 export function CompareSnapshots(arg1:string,arg2:string):Promise<domain.GrowthReport>;
@@ -30,6 +32,8 @@ export function GetSettings():Promise<domain.Settings>;
 
 export function ListApps():Promise<Array<application.InstalledApp>>;
 
+export function ListExternalVolumes():Promise<Array<domain.Volume>>;
+
 export function MeasureApps():Promise<Record<string, number>>;
 
 export function MoveToTrash(arg1:string):Promise<void>;
@@ -49,6 +53,8 @@ export function SaveSettings(arg1:domain.Settings):Promise<domain.Settings>;
 export function SetLanguage(arg1:string):Promise<void>;
 
 export function StartDuplicateScan():Promise<void>;
+
+export function StartMoveToVolume(arg1:Array<string>,arg2:string):Promise<void>;
 
 export function StartScan():Promise<void>;
 
