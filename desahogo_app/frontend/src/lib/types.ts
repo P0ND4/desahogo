@@ -273,6 +273,59 @@ export interface Settings {
   showInMenuBar: boolean
   /** Closing the window hides the app instead of quitting it. */
   keepInMenuBar: boolean
+  autoClean: AutoCleanSettings
+}
+
+export type AutoCleanFrequency = 'daily' | 'weekly' | 'monthly'
+
+/** Schedule and sources of the automatic cleanup (Go domain.AutoCleanSettings). */
+export interface AutoCleanSettings {
+  enabled: boolean
+  frequency: AutoCleanFrequency
+  /** Weekly runs: 0 is Sunday. */
+  weekday: number
+  /** Monthly runs: day of the month, 1–28. */
+  day: number
+  hour: number
+  minute: number
+  /** Selected source IDs; the backend drops anything not in its safe list. */
+  sources: string[]
+}
+
+/** A source the automatic cleanup may clean; all of them go to the Trash. */
+export interface AutoCleanSource {
+  id: string
+  kind: 'quick_clean' | 'recommendation'
+  default: boolean
+}
+
+export interface AutoCleanSourceResult {
+  id: string
+  freedBytes: number
+  items: number
+  failures: number
+  /** Reason code when the source did not run. */
+  skipped: string
+}
+
+export interface AutoCleanRun {
+  atMs: number
+  trigger: 'scheduled' | 'manual'
+  freedBytes: number
+  items: number
+  failures: number
+  sources: AutoCleanSourceResult[]
+}
+
+export interface AutoCleanStatus {
+  enabled: boolean
+  running: boolean
+  /** 0 while disabled. */
+  nextRunMs: number
+  lastRunMs: number
+  /** Newest first. */
+  runs: AutoCleanRun[]
+  sources: AutoCleanSource[]
 }
 
 /** Header of a scan snapshot kept by the history (Go domain.SnapshotSummary). */

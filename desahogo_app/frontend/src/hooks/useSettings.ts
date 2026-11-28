@@ -65,6 +65,9 @@ export function useSettings(onSaveError: (message: string) => void) {
 }
 
 function sameSettings(a: Settings, b: Settings): boolean {
+  const x = a.autoClean, y = b.autoClean
   return a.thresholdGB === b.thresholdGB && a.alertsEnabled === b.alertsEnabled &&
-    a.showInMenuBar === b.showInMenuBar && a.keepInMenuBar === b.keepInMenuBar
+    a.showInMenuBar === b.showInMenuBar && a.keepInMenuBar === b.keepInMenuBar &&
+    x.enabled === y.enabled && x.frequency === y.frequency && x.weekday === y.weekday && x.day === y.day &&
+    x.hour === y.hour && x.minute === y.minute && x.sources.join() === y.sources.join()
 }

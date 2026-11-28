@@ -3,7 +3,7 @@
 import * as App from '../../wailsjs/go/desktop/App'
 import {EventsOn, WindowToggleMaximise} from '../../wailsjs/runtime/runtime'
 import type {
-  AppDetail, CleanPreview, CleanResult, DuplicateProgress, DuplicatesReport, DuplicatesTrashResult, GrowthReport,
+  AutoCleanRun, AutoCleanStatus, AppDetail, CleanPreview, CleanResult, DuplicateProgress, DuplicatesReport, DuplicatesTrashResult, GrowthReport,
   HistoryOverview, InstalledApp, Overview,
   RecommendationResult, RecommendationsReport, ScanProgress, ScanResult, Settings, SpaceFolder, UninstallResult,
 } from './types'
@@ -15,6 +15,8 @@ import {
   demoAppSizes, demoApps, demoUninstall, demoExploreFolder, demoForgetFolder,
 } from './demo'
 import {demoCompare, demoHistory} from './demoHistory'
+import {demoAutoCleanRun, demoAutoCleanSettings, demoAutoCleanStatus} from './demoAutoClean'
+import {domain} from '../../wailsjs/go/models'
 
 export interface Backend {
   getOverview(): Promise<Overview>
@@ -59,6 +61,10 @@ export interface Backend {
   saveSettings(s: Settings): Promise<Settings>
   /** Sends a sample low-space notification. */
   testAlert(): Promise<void>
+  /** Next scheduled automatic cleanup, the recorded runs and the safe sources. */
+  getAutoCleanStatus(): Promise<AutoCleanStatus>
+  /** Runs the automatic cleanup now with the selected sources (Trash only, never permanent actions). */
+  runAutoCleanNow(): Promise<AutoCleanRun>
   /** The user picked "Quick clean…" in the menu bar item. */
   onTrayQuickClean(cb: () => void): () => void
   /** The user picked "Scan now" in the menu bar item. */
@@ -97,9 +103,11 @@ const wailsBackend: Backend = {
   exploreFolder: path => App.ExploreFolder(path) as Promise<SpaceFolder>,
   getHistory: () => App.GetHistory() as Promise<HistoryOverview>,
   compareSnapshots: (fromId, toId) => App.CompareSnapshots(fromId, toId) as Promise<GrowthReport>,
-  getSettings: () => App.GetSettings(),
-  saveSettings: s => App.SaveSettings(s),
+  getSettings: () => App.GetSettings() as Promise<Settings>,
+  saveSettings: s => App.SaveSettings(domain.Settings.createFrom(s)) as Promise<Settings>,
   testAlert: () => App.TestAlert(),
+  getAutoCleanStatus: () => App.GetAutoCleanStatus() as Promise<AutoCleanStatus>,
+  runAutoCleanNow: () => App.RunAutoCleanNow() as Promise<AutoCleanRun>,
   onTrayQuickClean: cb => EventsOn('tray:quick-clean', cb),
   onTrayScan: cb => EventsOn('tray:scan', cb),
   setLanguage: lang => App.SetLanguage(lang),
@@ -122,7 +130,8 @@ function createDemoBackend(): Backend {
   }
   const on = <T>(set: Set<T>, cb: T) => (set.add(cb), () => void set.delete(cb))
   const removedApps = new Set<string>()
-  let settings: Settings = {...DEFAULT_SETTINGS}
+  let settings: Settings = {...DEFAULT_SETTINGS, autoClean: {...demoAutoCleanSettings}}
+  const autoRuns: AutoCleanRun[] = []
   return {
     getOverview: async () => demoOverview,
     startScan: async () => {
@@ -189,6 +198,13 @@ function createDemoBackend(): Backend {
       return {...settings}
     },
     testAlert: async () => {},
+    getAutoCleanStatus: async () => (await wait(150), demoAutoCleanStatus(settings.autoClean, autoRuns)),
+    runAutoCleanNow: async () => {
+      await wait(1200)
+      const r = demoAutoCleanRun()
+      autoRuns.unshift(r)
+      return r
+    },
     onTrayQuickClean: () => () => {},
     onTrayScan: () => () => {},
     setLanguage: async () => {},

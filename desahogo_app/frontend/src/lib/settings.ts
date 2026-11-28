@@ -1,13 +1,20 @@
 // Pure helpers of the Settings section. No React here.
-import type {Settings} from './types'
+import type {AutoCleanSettings, Settings} from './types'
 
 export const THRESHOLD_MIN = 1
 export const THRESHOLD_MAX = 100
 const BYTES_PER_GB = 1e9
 
+/** Same defaults as the backend (domain.DefaultAutoCleanSettings). */
+export const DEFAULT_AUTO_CLEAN: Readonly<AutoCleanSettings> = {
+  enabled: false, frequency: 'weekly', weekday: 0, day: 1, hour: 10, minute: 0,
+  sources: ['user_caches', 'user_logs', 'xcode_derived', 'simulator_cache'],
+}
+
 /** Same defaults as the backend (domain.DefaultSettings). */
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   thresholdGB: 10, alertsEnabled: true, showInMenuBar: true, keepInMenuBar: false,
+  autoClean: {...DEFAULT_AUTO_CLEAN, sources: [...DEFAULT_AUTO_CLEAN.sources]},
 }
 
 /** Whole gigabytes between 1 and 100; text that is not a number yields the fallback. */
