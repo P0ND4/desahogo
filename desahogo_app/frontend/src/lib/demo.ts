@@ -279,12 +279,13 @@ export const demoApps: InstalledApp[] = demoAppList.map(a => ({...a, bytes: -1})
 export const demoAppSizes: Record<string, number> = Object.fromEntries(demoAppList.map(a => [a.path, a.bytes]))
 
 const LIB = `${HOME}/Library`
-const lo = (path: string, kind: AppLeftover['kind'], mb: number): AppLeftover => ({path: `${LIB}/${path}`, kind, bytes: mb * MB})
+const lo = (path: string, kind: AppLeftover['kind'], mb: number, matchedBy: AppLeftover['matchedBy'] = 'bundleId'): AppLeftover =>
+  ({path: `${LIB}/${path}`, kind, bytes: mb * MB, matchedBy})
 
 const demoLeftovers: Record<string, AppLeftover[]> = {
   'dev.cascade.ide': [
-    lo('Application Support/Cascade IDE', 'support', 1840), lo('Caches/dev.cascade.ide', 'caches', 612),
-    lo('Logs/Cascade IDE', 'logs', 38), lo('Saved Application State/dev.cascade.ide.savedState', 'savedState', 0.4),
+    lo('Application Support/Cascade IDE', 'support', 1840, 'name'), lo('Caches/dev.cascade.ide', 'caches', 612),
+    lo('Logs/Cascade IDE', 'logs', 38, 'name'), lo('Saved Application State/dev.cascade.ide.savedState', 'savedState', 0.4),
     lo('Preferences/dev.cascade.ide.plist', 'preferences', 0.02),
   ],
   'com.lumenstudio.app': [
@@ -294,7 +295,7 @@ const demoLeftovers: Record<string, AppLeftover[]> = {
     lo('LaunchAgents/com.lumenstudio.app.updater.plist', 'launchAgents', 0.004),
   ],
   'io.waveform.daw': [
-    lo('Application Support/Waveform', 'support', 5210), lo('Caches/io.waveform.daw', 'caches', 96),
+    lo('Application Support/Waveform', 'support', 5210, 'name'), lo('Caches/io.waveform.daw', 'caches', 96),
     lo('Preferences/io.waveform.daw.plist', 'preferences', 0.03),
   ],
 }

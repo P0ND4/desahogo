@@ -200,10 +200,15 @@ export type LeftoverKind =
   | 'support' | 'caches' | 'preferences' | 'containers' | 'groupContainers' | 'savedState' | 'webData' | 'logs'
   | 'launchAgents'
 
+/** How a leftover was tied to its app: by bundle ID, or only by the app's name (a possible leftover). */
+export type LeftoverMatch = 'bundleId' | 'name'
+
 export interface AppLeftover {
   path: string
   kind: LeftoverKind | string
   bytes: number
+  /** Missing means a bundle ID match. */
+  matchedBy?: LeftoverMatch | string
 }
 
 export interface AppDetail {

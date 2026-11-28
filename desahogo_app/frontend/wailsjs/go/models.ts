@@ -4,6 +4,7 @@ export namespace application {
 	    path: string;
 	    kind: string;
 	    bytes: number;
+	    matchedBy: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new AppLeftover(source);
@@ -14,6 +15,7 @@ export namespace application {
 	        this.path = source["path"];
 	        this.kind = source["kind"];
 	        this.bytes = source["bytes"];
+	        this.matchedBy = source["matchedBy"];
 	    }
 	}
 	export class InstalledApp {

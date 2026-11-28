@@ -290,6 +290,8 @@ export const es: Messages = {
     bundle: 'Paquete de la app',
     leftoversTitle: 'Restos en tu Librería',
     noLeftovers: 'Esta app no dejó nada en tu Librería.',
+    matchedByName: 'Coincide por nombre',
+    matchedByNameHint: 'Encontrado solo por el nombre de la app, así que otra app del mismo fabricante podría usarlo. Queda sin seleccionar; márcalo si pertenece a esta app.',
     loadingLeftovers: 'Buscando restos…',
     toFree: 'Se liberará',
     leftoversLabel: 'Restos seleccionados: {count}',

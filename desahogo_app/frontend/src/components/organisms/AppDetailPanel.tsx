@@ -1,5 +1,5 @@
 import type {AppDetail, InstalledApp} from '../../lib/types'
-import type {UninstallTotals} from '../../lib/uninstaller'
+import {isPossibleLeftover, type UninstallTotals} from '../../lib/uninstaller'
 import {formatBytes, formatCount, shortenPath} from '../../lib/format'
 import {useI18n} from '../../i18n/I18nProvider'
 import {AppChip} from '../atoms/AppChip'
@@ -103,7 +103,14 @@ export function AppDetailPanel(props: AppDetailPanelProps) {
                   <Checkbox checked={on} disabled={removing} label={shortenPath(l.path, home)} onChange={() => onToggle(l.path)}/>
                   <Icon name={KIND_ICONS[l.kind] ?? 'folder'} size={15} className="text-muted shrink-0"/>
                   <div className="flex-1 min-w-0">
-                    <div className={`text-sm truncate ${on ? '' : 'text-muted'}`}>{kind}</div>
+                    <div className={`text-sm truncate ${on ? '' : 'text-muted'}`}>
+                      {kind}
+                      {isPossibleLeftover(l) && (
+                        <span className="ml-2 text-[11px] text-[#FDD663]" title={t('uninstaller.matchedByNameHint')}>
+                          {t('uninstaller.matchedByName')}
+                        </span>
+                      )}
+                    </div>
                     <div className="text-[11px] text-muted truncate font-mono" title={l.path}>{shortenPath(l.path, home)}</div>
                   </div>
                   <span className={`text-sm tabular-nums shrink-0 ${on ? '' : 'text-muted'}`}>{formatBytes(l.bytes, locale)}</span>

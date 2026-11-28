@@ -103,3 +103,31 @@ func TestLeftoverRulesNeverMatchEmptyIdentity(t *testing.T) {
 		t.Fatalf("name prefix matched %q", got)
 	}
 }
+
+func TestLeftoverRulesTellWhetherTheBundleIDOrOnlyTheNameMatched(t *testing.T) {
+	id, names := "com.microsoft.VSCode", []string{"Code", "Visual Studio Code"}
+	rules := map[string]LeftoverRule{}
+	for _, r := range LeftoverRules() {
+		rules[r.Dir] = r
+	}
+	cases := []struct {
+		dir, entry string
+		want       LeftoverMatch
+		ok         bool
+	}{
+		{"Application Support", "com.microsoft.VSCode", MatchBundleID, true},
+		{"Application Support", "Code", MatchName, true},
+		{"Caches", "code", MatchName, true},
+		{"Caches", "com.microsoft.vscode", MatchBundleID, true},
+		{"Logs", "Visual Studio Code", MatchName, true},
+		{"Preferences", "com.microsoft.VSCode.plist", MatchBundleID, true},
+		{"Containers", "com.microsoft.VSCode", MatchBundleID, true},
+		{"Application Support", "Code Helper", "", false},
+	}
+	for _, c := range cases {
+		got, ok := rules[c.dir].Match(c.entry, id, names)
+		if got != c.want || ok != c.ok {
+			t.Errorf("%s/%s = %q, %v; want %q, %v", c.dir, c.entry, got, ok, c.want, c.ok)
+		}
+	}
+}
