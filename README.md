@@ -9,6 +9,8 @@
 See *everything* on your disk, sorted by category, and free up space safely with one click.
 Open source, native, macOS only.
 
+**English** · [Español](README.es.md)
+
 [![Download DMG](https://img.shields.io/badge/Download-Desahogo.dmg-9B72CB?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/P0ND4/desahogo/releases/latest/download/Desahogo.dmg)
 [![Homebrew](https://img.shields.io/badge/brew-install-4285F4?style=for-the-badge&logo=homebrew&logoColor=white)](#homebrew)
 
@@ -37,6 +39,7 @@ simulators, `node_modules`, app caches, logs… Desahogo walks **every file on y
 - **Largest files** across the whole disk.
 - **Quick clean**: one button that only touches data apps rebuild on their own (app caches, logs, Xcode
   DerivedData, simulator caches, npm and Gradle caches). You see the size of each before confirming.
+  [What it cleans exactly](#what-quick-clean-does).
 - **Never deletes behind your back**: everything goes to the **Trash**, so you can restore it. Emptying the
   Trash is a separate, explicit action.
 - **Safety guard**: your home folder, Documents, Desktop, Library, Keychains and system files can never be trashed from the app.
@@ -54,6 +57,27 @@ simulators, `node_modules`, app caches, logs… Desahogo walks **every file on y
 <br/>
 <img src="desahogo_docs/screenshots/done-es.png" alt="Desahogo en español" width="880"/>
 </div>
+
+## What quick clean does
+
+Quick clean moves the **contents** of these folders to the Trash. The folders themselves stay, and apps and
+tools recreate whatever they need the next time they run:
+
+| Location | What it holds | What happens next |
+| --- | --- | --- |
+| `~/Library/Caches` | Temporary files of apps (browsers, Spotify, Homebrew…) | Apps rebuild them; the first launch may be a bit slower |
+| `~/Library/Logs` | Old diagnostic and crash logs | Nothing: they are history |
+| `~/Library/Developer/Xcode/DerivedData` | Xcode build products | Xcode rebuilds the project next time |
+| `~/Library/Developer/CoreSimulator/Caches` | iOS Simulator caches | Rebuilt when the simulator opens |
+| `~/.npm/_cacache` | Downloaded npm packages | npm downloads them again when needed |
+| `~/.gradle/caches` | Gradle dependencies and build caches | Gradle downloads or builds them again |
+
+Before confirming you see how much each one takes and can switch off any of them. It never touches your
+documents, photos, projects, `node_modules` or installed apps.
+
+Items that are in use or protected by macOS are skipped, and the app shows which ones. **Important:** the
+space is actually freed when you empty the Trash. Desahogo offers to do it at the end, with a separate
+confirmation.
 
 ## Install
 
@@ -75,7 +99,11 @@ simulators, `node_modules`, app caches, logs… Desahogo walks **every file on y
 brew install --cask p0nd4/tap/desahogo
 ```
 
-The cask removes the quarantine flag for you, so it opens without the warning.
+The cask removes the quarantine flag for you, so it opens without the warning. To update:
+
+```bash
+brew update && brew upgrade --cask desahogo
+```
 
 ### Grant Full Disk Access (recommended)
 
@@ -135,12 +163,12 @@ desahogo/
 │   │   ├── application/          use cases: Scan, QuickClean + ports
 │   │   ├── infrastructure/
 │   │   │   ├── fswalk/           concurrent file walker and size meter
-│   │   │   └── macos/            Trash (NSFileManager), disk stats, Full Disk Access
-│   │   └── interfaces/desktop/   Wails bindings and scan events
-│   └── frontend/                 React + TypeScript + Tailwind (atomic design)
+│   │   │   └── macos/            Trash (NSFileManager), disk stats, Full Disk Access, window
+│   │   └── interfaces/desktop/   Wails bindings, scan events and menu
+│   └── frontend/                 React + TypeScript + Tailwind (atomic design, i18n)
 ├── desahogo_docs/                icon and screenshots
 ├── packaging/homebrew/           cask template
-├── scripts/                      make-dmg.sh, update-cask.sh
+├── scripts/                      make-dmg.sh, update-cask.sh, changelog-section.sh
 └── .github/workflows/            CI and release
 ```
 

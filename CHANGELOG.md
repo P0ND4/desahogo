@@ -7,6 +7,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Spanish README (`README.es.md`) and a section in both READMEs explaining exactly what quick clean does.
+
 ## [0.2.1] - 2026-11-28
 
 Redesigned scan and quick clean screens.
