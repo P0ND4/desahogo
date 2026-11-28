@@ -21,6 +21,12 @@ describe('locale-aware formatting', () => {
     expect(formatBytes(1_500, 'es')).toBe('1,5 KB')
     expect(formatBytes(123_456_789, 'es')).toBe('123 MB')
   })
+  it('uses the decimal separator of every supported language and keeps SI units', () => {
+    const comma = ['es', 'pt-BR', 'fr', 'de', 'it', 'nl', 'ru', 'tr']
+    const point = ['en', 'ja', 'zh-Hans', 'ko']
+    for (const locale of comma) expect(formatBytes(20_440_000_000, locale), locale).toBe('20,4 GB')
+    for (const locale of point) expect(formatBytes(20_440_000_000, locale), locale).toBe('20.4 GB')
+  })
   it('groups thousands for the language', () => {
     expect(formatCount(2636408, 'es')).toBe('2.636.408')
   })

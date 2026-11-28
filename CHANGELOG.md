@@ -12,6 +12,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Open at login** in Settings (off by default): Desahogo starts hidden in the menu bar when you log in,
   through a per-user LaunchAgent (`~/Library/LaunchAgents/io.github.p0nd4.desahogo.plist`) that is updated
   if the app moves and removed when you turn the option off.
+- **Ten more languages**: Português (Brasil), Français, Deutsch, Italiano, Nederlands, 日本語, 简体中文,
+  한국어, Русский and Türkçe, in the app, the Window menu, the menu bar item and notifications, with the
+  decimal separator of each language. The system language is detected by region and script: any Portuguese
+  uses Brazilian Portuguese, and Simplified Chinese is not offered to Traditional Chinese systems.
 
 ### Changed
 

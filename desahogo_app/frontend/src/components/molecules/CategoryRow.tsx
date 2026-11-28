@@ -24,9 +24,9 @@ export function CategoryRow({category, total, selected, onSelect}: CategoryRowPr
       <IconChip icon={categoryIcon(category.id)} color={category.color} size="sm"/>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <span className="truncate text-sm">{categoryName(category)}</span>
+          <span className="truncate text-sm shrink-0 max-w-[65%]">{categoryName(category)}</span>
           {category.reclaimable && category.bytes > 0 && (
-            <span className="text-[10px] uppercase tracking-wider text-purple bg-purple/10 px-1.5 py-0.5 rounded-md shrink-0">
+            <span className="text-[10px] uppercase tracking-wider text-purple bg-purple/10 px-1.5 py-0.5 rounded-md min-w-0 truncate">
               {t('results.reclaimable')}
             </span>
           )}
