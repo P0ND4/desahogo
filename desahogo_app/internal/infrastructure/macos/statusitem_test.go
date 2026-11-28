@@ -3,8 +3,10 @@
 package macos
 
 import (
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func TestStatusActionsReachTheHandler(t *testing.T) {
@@ -34,5 +36,23 @@ func TestUnknownStatusActionsAreIgnored(t *testing.T) {
 	case a := <-called:
 		t.Fatalf("unexpected action %q", a)
 	case <-time.After(50 * time.Millisecond):
+	}
+}
+
+func TestStatusTextIsValidUTF8WithoutNUL(t *testing.T) {
+	cases := map[string]string{
+		"12.3 GB free":       "12.3 GB free",
+		"Libre: 5 GB · ñ":    "Libre: 5 GB · ñ",
+		"bad\xff\xfebytes":   "bad�bytes",
+		"cut\x00here":        "cuthere",
+		"":                   "",
+		"\xc3":               "�",
+		"mixed\x00\xffend\n": "mixed�end\n",
+	}
+	for in, want := range cases {
+		got := statusText(in)
+		if got != want || !utf8.ValidString(got) || strings.ContainsRune(got, 0) {
+			t.Errorf("statusText(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
