@@ -92,3 +92,40 @@ type FileSystem interface {
 type PurgeableSpace interface {
 	Purgeable(path string) (int64, error)
 }
+
+// FileEntry is one regular file found by a FileLister.
+type FileEntry struct {
+	Path string
+	// Size is the logical length of the file's content.
+	Size int64
+	// Allocated is the space its blocks take on disk.
+	Allocated int64
+	Modified  time.Time
+}
+
+// FileLister lists regular files of at least minSize bytes under roots.
+// Implementations must call emit and onError from a single goroutine, must
+// never follow symlinks, must not descend into folders where skipDir returns
+// true, and must emit each hardlinked inode once.
+type FileLister interface {
+	List(ctx context.Context, roots []string, minSize int64, skipDir func(path string) bool,
+		emit func(FileEntry), onError func(path string, err error)) error
+}
+
+// Digest is a SHA-256 hash.
+type Digest [32]byte
+
+// ContentHasher reads file contents to compare them. It is safe for concurrent
+// use, never follows symlinks and never modifies files.
+type ContentHasher interface {
+	// Sample hashes the first and the last n bytes of a file of the given size.
+	Sample(path string, size, n int64) (Digest, error)
+	// Full streams the whole file through SHA-256, reporting bytes read to progress.
+	Full(ctx context.Context, path string, progress func(n int64)) (Digest, error)
+}
+
+// CloneInspector reports how much of a file is not shared with APFS clones.
+type CloneInspector interface {
+	// PrivateSize returns the bytes only this file uses; ok is false when unknown.
+	PrivateSize(path string) (size int64, ok bool)
+}
