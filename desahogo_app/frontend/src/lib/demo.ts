@@ -1,6 +1,9 @@
 // Fictitious data used when the UI runs in a plain browser (no Wails runtime).
 // It powers `npm run dev` previews and the README screenshots.
-import type {CategoryUsage, CleanPreview, CleanResult, Item, Overview, ScanProgress, ScanResult} from './types'
+import type {
+  CategoryUsage, CleanPreview, CleanResult, Item, Overview, Recommendation, RecommendationItem, RecommendationsReport,
+  ScanProgress, ScanResult,
+} from './types'
 
 const HOME = '/Users/you'
 const GB = 1e9
@@ -114,4 +117,68 @@ export const demoCleanResult: CleanResult = {
     {path: `${HOME}/Library/Caches/com.apple.Safari`, reason: 'Operation not permitted'},
     {path: `${HOME}/Library/Caches/com.spotify.client`, reason: 'The file is in use'},
   ],
+}
+
+const DAY = 86_400_000
+/** Fixed "now" for demo dates, so screenshots are stable. */
+const DEMO_NOW = Date.UTC(2026, 10, 28, 10, 0, 0)
+const ri = (path: string, gb: number, daysAgo: number, name = path.split('/').pop()!): RecommendationItem =>
+  ({path, name, bytes: gb * GB, modifiedMs: DEMO_NOW - daysAgo * DAY})
+
+const rec = (r: Partial<Recommendation> & Pick<Recommendation, 'id' | 'kind'>): Recommendation => ({
+  bytes: 0, items: [], commands: [], permanent: r.kind === 'command', needsAdmin: false, available: true,
+  actionable: true, reason: '', detail: '', snapshots: [], purgeableBytes: 0, ...r,
+})
+
+const sum = (items: RecommendationItem[]) => items.reduce((s, i) => s + i.bytes, 0)
+
+const deviceSupport = [
+  ri(`${HOME}/Library/Developer/Xcode/iOS DeviceSupport/17.5.1 (21F90)`, 4.1, 160, 'iOS 17.5.1 (21F90)'),
+  ri(`${HOME}/Library/Developer/Xcode/iOS DeviceSupport/17.0.3 (21A360)`, 3.2, 390, 'iOS 17.0.3 (21A360)'),
+  ri(`${HOME}/Library/Developer/Xcode/iOS DeviceSupport/16.4.1 (20E252)`, 2.5, 560, 'iOS 16.4.1 (20E252)'),
+]
+const largeOld = [
+  ri(`${HOME}/Movies/wedding-4k.mov`, 7.4, 410),
+  ri(`${HOME}/Movies/screen-recording.mov`, 2.2, 240),
+  ri(`${HOME}/Documents/VMs/windows-11.vhdx`, 0.9, 300),
+]
+const oldDownloads = [
+  ri(`${HOME}/Downloads/ubuntu-24.04.iso`, 5.8, 210),
+  ri(`${HOME}/Downloads/old-project`, 1.1, 150),
+  ri(`${HOME}/Downloads/tax-forms-2024.zip`, 0.4, 330),
+  ri(`${HOME}/Downloads/Figma-installer.dmg`, 0.3, 120),
+]
+const simulators = [
+  ri(`${HOME}/Library/Developer/CoreSimulator/Devices/5D1F0C2E-7A1B-4C3D-9E8F-0A1B2C3D4E5F`, 3.4, 400, 'iPhone 14 Pro (iOS 16.4)'),
+  ri(`${HOME}/Library/Developer/CoreSimulator/Devices/9F2A6B3C-1D4E-4F5A-8B6C-7D8E9F0A1B2C`, 2.7, 420, 'iPad Air (iOS 16.4)'),
+]
+
+const demoRecommendationList: Recommendation[] = [
+  rec({id: 'docker_prune', kind: 'command', bytes: 14.2 * GB, commands: ['docker system prune -f']}),
+  rec({id: 'large_old_files', kind: 'trash', bytes: sum(largeOld), items: largeOld}),
+  rec({id: 'xcode_device_support', kind: 'trash', bytes: sum(deviceSupport), items: deviceSupport}),
+  rec({id: 'old_downloads', kind: 'trash', bytes: sum(oldDownloads), items: oldDownloads}),
+  rec({id: 'simulators_unavailable', kind: 'command', bytes: sum(simulators), items: simulators,
+    commands: ['xcrun simctl delete unavailable']}),
+  rec({id: 'brew_cleanup', kind: 'command', bytes: 1.9 * GB, commands: ['brew cleanup']}),
+  rec({id: 'time_machine_snapshots', kind: 'command', needsAdmin: true, purgeableBytes: 24.6 * GB,
+    snapshots: ['2026-11-26-091512', '2026-11-27-101204', '2026-11-28-083045'],
+    commands: ['tmutil deletelocalsnapshots 2026-11-26-091512', 'tmutil deletelocalsnapshots 2026-11-27-101204',
+      'tmutil deletelocalsnapshots 2026-11-28-083045']}),
+  rec({id: 'xcode_archives', kind: 'trash', available: false, actionable: false, reason: 'nothing_to_clean'}),
+]
+
+/** Demo analysis; recommendations already applied in this session report nothing to clean. */
+export function demoRecommendations(applied: ReadonlySet<string>): RecommendationsReport {
+  const recommendations = demoRecommendationList.map(r => applied.has(r.id)
+    ? {...r, available: false, actionable: false, reason: 'nothing_to_clean', items: [], bytes: 0, snapshots: []}
+    : r)
+  const totalBytes = recommendations.filter(r => r.available && r.actionable).reduce((s, r) => s + r.bytes, 0)
+  return {recommendations, totalBytes, analyzedAtMs: DEMO_NOW}
+}
+
+export function demoRecommendationBytes(id: string, paths: string[]): number {
+  const r = demoRecommendationList.find(x => x.id === id)
+  if (!r) return 0
+  return r.kind === 'trash' ? r.items.filter(i => paths.includes(i.path)).reduce((s, i) => s + i.bytes, 0) : r.bytes
 }

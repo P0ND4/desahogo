@@ -2,9 +2,14 @@
 // Outside Wails (plain browser) it falls back to a demo backend with fictitious data.
 import * as App from '../../wailsjs/go/desktop/App'
 import {EventsOn, WindowToggleMaximise} from '../../wailsjs/runtime/runtime'
-import type {CleanPreview, CleanResult, Overview, ScanProgress, ScanResult} from './types'
+import type {
+  CleanPreview, CleanResult, Overview, RecommendationResult, RecommendationsReport, ScanProgress, ScanResult,
+} from './types'
 import {parseSection, type SectionId} from './navigation'
-import {demoCleanResult, demoOverview, demoPreview, demoProgress, demoResult, demoScanStartedAgoMs} from './demo'
+import {
+  demoCleanResult, demoOverview, demoPreview, demoProgress, demoRecommendationBytes, demoRecommendations, demoResult,
+  demoScanStartedAgoMs,
+} from './demo'
 
 export interface Backend {
   getOverview(): Promise<Overview>
@@ -16,6 +21,10 @@ export interface Backend {
   emptyTrash(): Promise<void>
   revealInFinder(path: string): Promise<void>
   openFullDiskAccessSettings(): Promise<void>
+  /** Read-only analysis of what each recommendation would free. */
+  getRecommendations(): Promise<RecommendationsReport>
+  /** Runs a recommendation by ID; paths selects items of a Trash recommendation. */
+  applyRecommendation(id: string, paths: string[]): Promise<RecommendationResult>
   /** Localizes native menus. */
   setLanguage(lang: string): Promise<void>
   toggleMaximise(): void
@@ -34,6 +43,8 @@ const wailsBackend: Backend = {
   emptyTrash: () => App.EmptyTrash(),
   revealInFinder: path => App.RevealInFinder(path),
   openFullDiskAccessSettings: () => App.OpenFullDiskAccessSettings(),
+  getRecommendations: () => App.GetRecommendations(),
+  applyRecommendation: (id, paths) => App.ApplyRecommendation(id, paths),
   setLanguage: lang => App.SetLanguage(lang),
   toggleMaximise: () => WindowToggleMaximise(),
   onScanProgress: cb => EventsOn('scan:progress', cb),
@@ -47,6 +58,7 @@ export type DemoScene = 'idle' | 'scanning' | 'done' | 'clean' | 'cleaned'
 function createDemoBackend(): Backend {
   const listeners = {progress: new Set<(p: ScanProgress) => void>(), done: new Set<(r: ScanResult) => void>()}
   const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
+  const applied = new Set<string>()
   return {
     getOverview: async () => demoOverview,
     startScan: async () => {
@@ -60,6 +72,13 @@ function createDemoBackend(): Backend {
     emptyTrash: async () => {},
     revealInFinder: async () => {},
     openFullDiskAccessSettings: async () => {},
+    getRecommendations: async () => (await wait(1200), demoRecommendations(applied)),
+    applyRecommendation: async (id, paths) => {
+      await wait(900)
+      const freedBytes = demoRecommendationBytes(id, paths)
+      applied.add(id)
+      return {freedBytes, items: Math.max(1, paths.length), failures: [], ran: [], usedAdmin: false}
+    },
     setLanguage: async () => {},
     toggleMaximise: () => {},
     onScanProgress: cb => (listeners.progress.add(cb), () => listeners.progress.delete(cb)),
@@ -80,6 +99,16 @@ export const demoScene: DemoScene | null = inWails
 export const initialSection: SectionId = inWails
   ? parseSection(null)
   : parseSection(new URLSearchParams(window.location.search).get('section'))
+
+/**
+ * Demo-only deep links for screenshots: `&expand=<id>` opens a recommendation's details and
+ * `&confirm=<id>` opens its confirmation dialog.
+ */
+export const demoRecommendationParams = (() => {
+  if (inWails) return {expand: null, confirm: null}
+  const q = new URLSearchParams(window.location.search)
+  return {expand: q.get('expand'), confirm: q.get('confirm')}
+})()
 
 export const demoInitial = {
   result: demoScene === 'done' || demoScene === 'clean' || demoScene === 'cleaned' ? demoResult : null,

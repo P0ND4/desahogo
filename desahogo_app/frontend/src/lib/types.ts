@@ -85,3 +85,48 @@ export interface CleanResult {
   movedItems: number
   failures: CleanFailure[]
 }
+
+export type RecommendationKind = 'command' | 'trash'
+
+export type RecommendationReason =
+  | '' | 'not_installed' | 'daemon_not_running' | 'nothing_to_clean' | 'no_permission' | 'no_snapshots' | 'timeout' | 'failed'
+
+export interface RecommendationItem {
+  path: string
+  name: string
+  bytes: number
+  modifiedMs: number
+}
+
+export interface Recommendation {
+  id: string
+  kind: RecommendationKind | string
+  /** Estimated bytes freed. Time Machine reports purgeableBytes instead. */
+  bytes: number
+  items: RecommendationItem[]
+  /** Exact command lines a command recommendation runs. */
+  commands: string[]
+  permanent: boolean
+  needsAdmin: boolean
+  available: boolean
+  /** False for informational recommendations (e.g. purgeable space without snapshots). */
+  actionable: boolean
+  reason: RecommendationReason | string
+  detail: string
+  snapshots: string[]
+  purgeableBytes: number
+}
+
+export interface RecommendationsReport {
+  recommendations: Recommendation[]
+  totalBytes: number
+  analyzedAtMs: number
+}
+
+export interface RecommendationResult {
+  freedBytes: number
+  items: number
+  failures: CleanFailure[]
+  ran: string[]
+  usedAdmin: boolean
+}
