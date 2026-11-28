@@ -194,6 +194,7 @@ export const ja: Messages = {
     analyzedAt: '分析日時:{time}',
     refresh: '再分析',
     analyzing: 'クリーンアップできるものを探しています…',
+    refreshing: '更新中…',
     analyzingHint: 'Docker、Homebrew、Xcode、デベロッパツール、macOSに解放できる容量を問い合わせ、放置されたプロジェクトを探しています。何も変更されません。',
     loadError: 'Macを分析できませんでした',
     allClean: '現在おすすめはありません。Macはすっきりしています ✨',

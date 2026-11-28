@@ -194,6 +194,7 @@ export const tr: Messages = {
     analyzedAt: 'Analiz: {time}',
     refresh: 'Yeniden analiz et',
     analyzing: 'Temizlenecek şeyler aranıyor…',
+    refreshing: 'Güncelleniyor…',
     analyzingHint: "Docker, Homebrew, Xcode, geliştirici araçlarınız ve macOS'e neyin boşaltılabileceği soruluyor ve unutulan projeler aranıyor. Hiçbir şey değiştirilmez.",
     loadError: "Mac'iniz analiz edilemedi",
     allClean: "Şu an önerilecek bir şey yok. Mac'iniz derli toplu görünüyor ✨",

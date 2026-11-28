@@ -194,6 +194,7 @@ export const it: Messages = {
     analyzedAt: 'Analizzato {time}',
     refresh: 'Analizza di nuovo',
     analyzing: 'Ricerca di elementi da pulire…',
+    refreshing: 'Aggiornamento…',
     analyzingHint: 'Chiede a Docker, Homebrew, Xcode, agli strumenti per sviluppatori e a macOS cosa si può liberare, e cerca progetti dimenticati. Non viene modificato nulla.',
     loadError: 'Impossibile analizzare il Mac',
     allClean: 'Nessun consiglio al momento. Il tuo Mac è in ordine ✨',

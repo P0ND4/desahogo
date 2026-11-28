@@ -7,11 +7,13 @@ interface RecommendationsHeaderProps {
   totalBytes: number
   analyzedAtMs: number | null
   loading: boolean
+  /** A background refresh is running; the list stays on screen. */
+  refreshing?: boolean
   onRefresh: () => void
 }
 
 /** Total reclaimable space and the refresh action. */
-export function RecommendationsHeader({totalBytes, analyzedAtMs, loading, onRefresh}: RecommendationsHeaderProps) {
+export function RecommendationsHeader({totalBytes, analyzedAtMs, loading, refreshing = false, onRefresh}: RecommendationsHeaderProps) {
   const {t, locale} = useI18n()
   const time = analyzedAtMs ? new Intl.DateTimeFormat(locale, {timeStyle: 'short'}).format(analyzedAtMs) : null
   return (
@@ -32,10 +34,11 @@ export function RecommendationsHeader({totalBytes, analyzedAtMs, loading, onRefr
       </p>
       <div className="flex-1 min-h-4"/>
       <div className="flex items-center gap-3">
-        <Button variant="secondary" size="sm" icon="refresh" disabled={loading} onClick={onRefresh}>
-          {loading ? t('recommendations.analyzing') : t('recommendations.refresh')}
+        <Button variant="secondary" size="sm" icon="refresh" disabled={loading || refreshing} onClick={onRefresh}
+                className={refreshing ? '[&_svg]:animate-spin' : ''}>
+          {loading ? t('recommendations.analyzing') : refreshing ? t('recommendations.refreshing') : t('recommendations.refresh')}
         </Button>
-        {time && !loading && <span className="text-[11px] text-muted">{t('recommendations.analyzedAt', {time})}</span>}
+        {time && !loading && !refreshing && <span className="text-[11px] text-muted">{t('recommendations.analyzedAt', {time})}</span>}
       </div>
     </section>
   )

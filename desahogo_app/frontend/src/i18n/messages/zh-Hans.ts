@@ -194,6 +194,7 @@ export const zhHans: Messages = {
     analyzedAt: '分析于 {time}',
     refresh: '重新分析',
     analyzing: '正在查找可清理的内容…',
+    refreshing: '正在更新…',
     analyzingHint: '正在询问 Docker、Homebrew、Xcode、你的开发者工具和 macOS 哪些空间可以释放，并查找被遗忘的项目。不会进行任何更改。',
     loadError: '无法分析你的 Mac',
     allClean: '目前没有建议。你的 Mac 看起来很整洁 ✨',

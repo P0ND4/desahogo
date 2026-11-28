@@ -194,6 +194,7 @@ export const en = {
     analyzedAt: 'Analyzed {time}',
     refresh: 'Analyze again',
     analyzing: 'Looking for things to clean…',
+    refreshing: 'Updating…',
     analyzingHint: 'Asking Docker, Homebrew, Xcode, your developer tools and macOS what can be freed, and looking for forgotten projects. Nothing is changed.',
     loadError: 'Could not analyze your Mac',
     allClean: 'Nothing to recommend right now. Your Mac looks tidy ✨',

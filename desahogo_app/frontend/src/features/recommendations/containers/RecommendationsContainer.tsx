@@ -48,7 +48,7 @@ export function RecommendationsContainer({home, notify, describeError, onChanged
     <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin pl-1 pr-6 pb-6 pt-1">
       <div className={`grid gap-4 ${groups.timeMachine || loading ? 'grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_420px]' : ''}`}>
         <RecommendationsHeader totalBytes={r.report?.totalBytes ?? 0} analyzedAtMs={r.report?.analyzedAtMs ?? null}
-                               loading={loading} onRefresh={() => void r.analyze()}/>
+                               loading={loading} refreshing={r.refreshing} onRefresh={() => void r.analyze(true)}/>
         {loading ? (
           <div className="rounded-3xl bg-white/[0.04] animate-pulse min-h-[180px]"/>
         ) : groups.timeMachine && (
