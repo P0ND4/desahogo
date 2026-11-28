@@ -89,13 +89,27 @@ export interface CleanResult {
 export type RecommendationKind = 'command' | 'trash'
 
 export type RecommendationReason =
-  | '' | 'not_installed' | 'daemon_not_running' | 'nothing_to_clean' | 'no_permission' | 'no_snapshots' | 'timeout' | 'failed'
+  | '' | 'not_installed' | 'daemon_not_running' | 'server_not_running' | 'nothing_to_clean' | 'no_permission'
+  | 'no_snapshots' | 'timeout' | 'failed'
+
+/** Codes explaining something about one item. */
+export type RecommendationNote = '' | 'newest_runtime' | 'emulator' | 'redownload' | 'app_running'
 
 export interface RecommendationItem {
+  /** A path, or an identifier for items removed by a command (runtime id, model name). */
   path: string
   name: string
   bytes: number
   modifiedMs: number
+  /** Related items share a group: a project folder, a tool or an app. */
+  group?: string
+  /** When the item (or its project) was last used, if known. */
+  lastUsedMs?: number
+  /** Exact command that removes this item, for per-item commands. */
+  command?: string
+  /** Starts unselected: the user opts in. */
+  deselected?: boolean
+  note?: RecommendationNote | string
 }
 
 export interface Recommendation {
@@ -106,6 +120,8 @@ export interface Recommendation {
   items: RecommendationItem[]
   /** Exact command lines a command recommendation runs. */
   commands: string[]
+  /** The action applies only to the selected items (always true for Trash recommendations). */
+  selectable?: boolean
   permanent: boolean
   needsAdmin: boolean
   available: boolean
