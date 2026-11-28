@@ -16,6 +16,7 @@ import (
 	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/execrun"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/filehash"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/fswalk"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/macos"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/interfaces/desktop"
@@ -50,12 +51,22 @@ func main() {
 		Bin:        bin,
 		Now:        time.Now,
 	})
+	duplicates := application.NewDuplicatesService(application.DuplicatesDeps{
+		Home:    home,
+		Lister:  fswalk.NewLister(runtime.NumCPU() * 2),
+		Hasher:  filehash.Hasher{},
+		Clones:  macos.Clones{},
+		FS:      macos.LocalFS{},
+		Bin:     bin,
+		Workers: 4,
+	})
 	app := desktop.New(desktop.Deps{
 		Home:             home,
 		Roots:            []string{"/"},
 		Scan:             application.NewScanService(walker, domain.NewClassifier(home), topItems, time.Now),
 		Clean:            application.NewQuickCleanService(home, bin, meter),
 		Recommendations:  recommendations,
+		Duplicates:       duplicates,
 		Disk:             macos.DiskStats{},
 		Permissions:      macos.Permissions{Home: home},
 		Reveal:           macos.RevealInFinder,

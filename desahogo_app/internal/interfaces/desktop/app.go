@@ -38,11 +38,14 @@ type Deps struct {
 	Scan            *application.ScanService
 	Clean           *application.QuickCleanService
 	Recommendations *application.RecommendationsService
+	Duplicates      *application.DuplicatesService
 	Disk            application.DiskStats
 	Permissions     application.Permissions
 	Reveal          func(path string) error
 	// EnableFullScreen makes the window full-screen capable once it exists. Optional.
 	EnableFullScreen func()
+	// Emit sends an event to the frontend. Optional: defaults to the Wails runtime.
+	Emit func(name string, data ...interface{})
 }
 
 // App is bound to the frontend; each exported method becomes a JS function.
@@ -52,6 +55,9 @@ type App struct {
 
 	mu     sync.Mutex
 	cancel context.CancelFunc
+
+	dupMu     sync.Mutex
+	dupCancel context.CancelFunc
 }
 
 // New creates the bound application.
