@@ -97,7 +97,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173/?demo=done`. Available scenes: `idle`, `scanning`, `done`, `clean`.
+Open `http://localhost:5173/?demo=done`. Available scenes: `idle`, `scanning`, `done`, `clean`, `cleaned`.
 The demo data lives in `src/lib/demo.ts`. Never put real paths or personal data there.
 
 ### Build and package
