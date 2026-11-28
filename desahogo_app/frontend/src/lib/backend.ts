@@ -1,7 +1,7 @@
 // Single adapter between the UI and the Go backend (Wails bindings + events).
 // Outside Wails (plain browser) it falls back to a demo backend with fictitious data.
 import * as App from '../../wailsjs/go/desktop/App'
-import {EventsOn} from '../../wailsjs/runtime/runtime'
+import {EventsOn, WindowToggleMaximise} from '../../wailsjs/runtime/runtime'
 import type {CleanPreview, CleanResult, Overview, ScanProgress, ScanResult} from './types'
 import {demoCleanResult, demoOverview, demoPreview, demoProgress, demoResult} from './demo'
 
@@ -15,6 +15,9 @@ export interface Backend {
   emptyTrash(): Promise<void>
   revealInFinder(path: string): Promise<void>
   openFullDiskAccessSettings(): Promise<void>
+  /** Localizes native menus. */
+  setLanguage(lang: string): Promise<void>
+  toggleMaximise(): void
   onScanProgress(cb: (p: ScanProgress) => void): () => void
   onScanDone(cb: (r: ScanResult) => void): () => void
   onScanError(cb: (message: string) => void): () => void
@@ -30,6 +33,8 @@ const wailsBackend: Backend = {
   emptyTrash: () => App.EmptyTrash(),
   revealInFinder: path => App.RevealInFinder(path),
   openFullDiskAccessSettings: () => App.OpenFullDiskAccessSettings(),
+  setLanguage: lang => App.SetLanguage(lang),
+  toggleMaximise: () => WindowToggleMaximise(),
   onScanProgress: cb => EventsOn('scan:progress', cb),
   onScanDone: cb => EventsOn('scan:done', cb),
   onScanError: cb => EventsOn('scan:error', cb),
@@ -54,6 +59,8 @@ function createDemoBackend(): Backend {
     emptyTrash: async () => {},
     revealInFinder: async () => {},
     openFullDiskAccessSettings: async () => {},
+    setLanguage: async () => {},
+    toggleMaximise: () => {},
     onScanProgress: cb => (listeners.progress.add(cb), () => listeners.progress.delete(cb)),
     onScanDone: cb => (listeners.done.add(cb), () => listeners.done.delete(cb)),
     onScanError: () => () => {},
@@ -76,5 +83,5 @@ export const demoInitial = {
 export function errorMessage(e: unknown): string {
   if (typeof e === 'string') return e
   if (e instanceof Error) return e.message
-  return 'Something went wrong'
+  return ''
 }

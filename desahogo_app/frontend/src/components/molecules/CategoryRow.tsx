@@ -1,6 +1,9 @@
 import type {CategoryUsage} from '../../lib/types'
-import {formatBytes, percentOf} from '../../lib/format'
+import {formatBytes, formatPercent} from '../../lib/format'
+import {useI18n} from '../../i18n/I18nProvider'
 import {Bar} from '../atoms/Bar'
+import {categoryIcon} from '../atoms/Icon'
+import {IconChip} from '../atoms/IconChip'
 
 interface CategoryRowProps {
   category: CategoryUsage
@@ -10,25 +13,30 @@ interface CategoryRowProps {
 }
 
 export function CategoryRow({category, total, selected, onSelect}: CategoryRowProps) {
-  const pct = percentOf(category.bytes, total)
+  const {t, locale, categoryName} = useI18n()
+  const share = total > 0 ? category.bytes / total : 0
   return (
     <button
       onClick={onSelect}
-      className={`no-drag w-full text-left px-3 py-2.5 rounded-2xl transition-colors cursor-default
-        ${selected ? 'bg-surface-2 ring-1 ring-white/10' : 'hover:bg-white/[0.04]'}`}
+      className={`no-drag w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-2xl transition-colors cursor-default
+        ${selected ? 'bg-white/[0.07] ring-1 ring-white/10' : 'hover:bg-white/[0.04]'}`}
     >
-      <div className="flex items-center gap-3">
-        <span className="size-2.5 rounded-full shrink-0" style={{background: category.color}}/>
-        <span className="flex-1 truncate text-sm">{category.name}</span>
-        {category.reclaimable && category.bytes > 0 && (
-          <span className="text-[10px] uppercase tracking-wider text-purple bg-purple/10 px-1.5 py-0.5 rounded-md">
-            reclaimable
-          </span>
-        )}
-        <span className="text-sm tabular-nums text-muted w-20 text-right">{formatBytes(category.bytes)}</span>
-      </div>
-      <div className="mt-2 pl-5.5">
-        <Bar percent={pct} color={category.color} height={4}/>
+      <IconChip icon={categoryIcon(category.id)} color={category.color} size="sm"/>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2">
+          <span className="truncate text-sm">{categoryName(category)}</span>
+          {category.reclaimable && category.bytes > 0 && (
+            <span className="text-[10px] uppercase tracking-wider text-purple bg-purple/10 px-1.5 py-0.5 rounded-md shrink-0">
+              {t('results.reclaimable')}
+            </span>
+          )}
+          <span className="flex-1"/>
+          <span className="text-sm tabular-nums">{formatBytes(category.bytes, locale)}</span>
+        </div>
+        <div className="mt-1.5 flex items-center gap-2">
+          <div className="flex-1"><Bar percent={share * 100} color={category.color} height={4}/></div>
+          <span className="text-[11px] text-muted tabular-nums w-10 text-right">{formatPercent(share, locale)}</span>
+        </div>
       </div>
     </button>
   )

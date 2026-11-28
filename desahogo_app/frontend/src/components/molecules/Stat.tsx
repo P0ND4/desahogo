@@ -1,8 +1,22 @@
-export function Stat({label, value}: { label: string; value: string }) {
+import {Icon, type IconName} from '../atoms/Icon'
+
+interface StatProps {
+  icon: IconName
+  label: string
+  value: string
+  hint?: string
+}
+
+export function Stat({icon, label, value, hint}: StatProps) {
   return (
-    <div className="flex-1 rounded-2xl bg-surface-2/60 px-3 py-2.5">
-      <div className="text-[11px] uppercase tracking-wider text-muted">{label}</div>
-      <div className="text-sm font-medium tabular-nums mt-0.5">{value}</div>
+    <div className="flex items-center gap-3 min-w-0" title={hint}>
+      <span className="size-8 rounded-xl bg-white/[0.05] grid place-items-center text-muted shrink-0">
+        <Icon name={icon} size={15}/>
+      </span>
+      <div className="min-w-0">
+        <div className="text-[11px] text-muted truncate">{label}</div>
+        <div className="text-sm font-medium tabular-nums">{value}</div>
+      </div>
     </div>
   )
 }
