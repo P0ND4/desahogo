@@ -36,6 +36,22 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Recommendation cards list their items, with notes and per-item selection where it applies.
 - Releases also publish a universal `desahogo-cli` tarball and update the `desahogo-cli` Homebrew formula.
 
+### Fixed
+
+- Forgotten projects are also found inside .NET solutions, Gradle and Maven multi-module builds, npm, yarn
+  and pnpm workspaces and Cargo workspaces; a project inside one counts as forgotten only when both are
+  untouched for 90 days.
+- Forgotten projects no longer offer `dist`, which can be committed source, and offer `.next` and `.nuxt`
+  only for projects that use Next.js or Nuxt.
+- Moving to an external drive keeps Finder tags, comments, resource forks, other extended attributes, ACLs
+  and flags, and verifies them on APFS and Mac OS Extended drives; other formats show a warning.
+- Moving a folder to an external drive keeps the original when it changed after it was copied; the
+  verified copy stays on the drive.
+- LM Studio models start unselected, like Ollama models, and `desahogo recommend apply lmstudio_models`
+  asks you to choose them in the app.
+- `desahogo clean --yes` and `desahogo recommend apply … --yes` exit with `1` when some items could not be
+  moved, and refuse to run while the app is cleaning.
+
 ### Security
 
 - The automatic cleanup can only use an allowlist of Trash-type sources; permanent and command actions are
