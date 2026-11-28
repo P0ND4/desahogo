@@ -33,13 +33,14 @@ type Overview struct {
 
 // Deps groups the collaborators of App.
 type Deps struct {
-	Home        string
-	Roots       []string
-	Scan        *application.ScanService
-	Clean       *application.QuickCleanService
-	Disk        application.DiskStats
-	Permissions application.Permissions
-	Reveal      func(path string) error
+	Home            string
+	Roots           []string
+	Scan            *application.ScanService
+	Clean           *application.QuickCleanService
+	Recommendations *application.RecommendationsService
+	Disk            application.DiskStats
+	Permissions     application.Permissions
+	Reveal          func(path string) error
 	// EnableFullScreen makes the window full-screen capable once it exists. Optional.
 	EnableFullScreen func()
 }

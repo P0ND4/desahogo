@@ -4,6 +4,7 @@ import (
 	"embed"
 	"log"
 	"os"
+	"path/filepath"
 	"runtime"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 
 	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/execrun"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/fswalk"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/macos"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/interfaces/desktop"
@@ -33,11 +35,27 @@ func main() {
 
 	walker := fswalk.New(runtime.NumCPU()*4, fswalk.DefaultSkips)
 	bin := macos.TrashBin{}
+	meter := fswalk.Meter{Walker: walker}
+	// Large old files never look inside ~/Library or the Trash.
+	homeWalker := fswalk.New(runtime.NumCPU()*2, append(append([]string{}, fswalk.DefaultSkips...),
+		filepath.Join(home, "Library"), filepath.Join(home, ".Trash")))
+	recommendations := application.NewRecommendationsService(application.RecommendationsDeps{
+		Home:       home,
+		Runner:     execrun.Runner{Dirs: execrun.SearchPath(home)},
+		Admin:      macos.AdminRunner{},
+		FS:         macos.LocalFS{},
+		Meter:      meter,
+		LargeFiles: homeWalker,
+		Purgeable:  macos.Purgeable{},
+		Bin:        bin,
+		Now:        time.Now,
+	})
 	app := desktop.New(desktop.Deps{
 		Home:             home,
 		Roots:            []string{"/"},
 		Scan:             application.NewScanService(walker, domain.NewClassifier(home), topItems, time.Now),
-		Clean:            application.NewQuickCleanService(home, bin, fswalk.Meter{Walker: walker}),
+		Clean:            application.NewQuickCleanService(home, bin, meter),
+		Recommendations:  recommendations,
 		Disk:             macos.DiskStats{},
 		Permissions:      macos.Permissions{Home: home},
 		Reveal:           macos.RevealInFinder,
