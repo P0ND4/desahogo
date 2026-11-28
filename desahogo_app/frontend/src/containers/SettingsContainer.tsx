@@ -1,3 +1,4 @@
+import {backend} from '../lib/backend'
 import {useCallback} from 'react'
 import type {Overview} from '../lib/types'
 import type {LanguageCode} from '../i18n/i18n'
@@ -47,8 +48,9 @@ export function SettingsContainer({overview, notify}: SettingsContainerProps) {
   }, [auto, notify, t, locale])
 
   const testAlert = useCallback(async () => {
-    const ok = await s.testAlert()
-    notify(ok ? 'success' : 'error', ok ? t('settings.testSent') : t('settings.testFailed'))
+    const error = await s.testAlert()
+    if (error === null) notify('success', t('settings.testSent'))
+    else notify('error', /not allowed/i.test(error) ? t('settings.testNotAllowed') : t('settings.testFailed'))
   }, [s, notify, t])
 
   if (s.status === 'error') {
@@ -76,6 +78,7 @@ export function SettingsContainer({overview, notify}: SettingsContainerProps) {
       onChange={s.change}
       onLanguage={code => setLang(code as LanguageCode)}
       onTestAlert={() => void testAlert()}
+      onOpenNotificationSettings={() => void backend.openNotificationSettings().catch(() => {})}
       autoClean={
         <AutoCleanCard settings={s.settings.autoClean} status={auto.status} running={auto.running}
                        onChange={changeAutoClean} onRunNow={() => void runNow()}/>

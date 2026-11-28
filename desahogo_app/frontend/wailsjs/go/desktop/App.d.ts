@@ -3,6 +3,7 @@
 import {application} from '../models';
 import {domain} from '../models';
 import {desktop} from '../models';
+import {context} from '../models';
 
 export function ApplyRecommendation(arg1:string,arg2:Array<string>):Promise<application.RecommendationResult>;
 
@@ -40,6 +41,8 @@ export function MoveToTrash(arg1:string):Promise<void>;
 
 export function OpenFullDiskAccessSettings():Promise<void>;
 
+export function OpenNotificationSettings():Promise<void>;
+
 export function PreviewQuickClean():Promise<application.CleanPreview>;
 
 export function RevealInFinder(arg1:string):Promise<void>;
@@ -57,6 +60,8 @@ export function StartDuplicateScan():Promise<void>;
 export function StartMoveToVolume(arg1:Array<string>,arg2:string):Promise<void>;
 
 export function StartScan():Promise<void>;
+
+export function Startup(arg1:context.Context):Promise<void>;
 
 export function TestAlert():Promise<void>;
 

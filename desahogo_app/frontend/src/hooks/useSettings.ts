@@ -49,13 +49,14 @@ export function useSettings(onSaveError: (message: string) => void) {
     })
   }, [save])
 
-  const testAlert = useCallback(async () => {
+  /** Sends a sample alert; resolves to null on success or the error text. */
+  const testAlert = useCallback(async (): Promise<string | null> => {
     setTesting(true)
     try {
       await backend.testAlert()
-      return true
-    } catch {
-      return false
+      return null
+    } catch (e) {
+      return errorMessage(e) || 'error'
     } finally {
       setTesting(false)
     }

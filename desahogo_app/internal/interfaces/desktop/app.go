@@ -65,6 +65,8 @@ type Deps struct {
 	// ShowWindow and Quit default to the Wails runtime; tests replace them.
 	ShowWindow func()
 	Quit       func()
+	// OpenURL opens a system URL (System Settings panes). Optional.
+	OpenURL func(url string) error
 }
 
 // App is bound to the frontend; each exported method becomes a JS function.

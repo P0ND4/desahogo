@@ -57,6 +57,11 @@ func (Permissions) OpenFullDiskAccessSettings() error {
 	return systemCommand(context.Background(), "open", "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles").Run()
 }
 
+// OpenURL opens a URL such as a System Settings pane with /usr/bin/open.
+func OpenURL(url string) error {
+	return systemCommand(context.Background(), "open", url).Run()
+}
+
 // RevealInFinder selects a path in a Finder window.
 func RevealInFinder(path string) error {
 	return systemCommand(context.Background(), "open", "-R", path).Run()

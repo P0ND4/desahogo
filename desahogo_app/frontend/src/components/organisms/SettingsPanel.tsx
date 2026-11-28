@@ -22,6 +22,7 @@ export interface SettingsPanelProps {
   onChange: <K extends keyof Settings>(key: K, value: Settings[K]) => void
   onLanguage: (code: string) => void
   onTestAlert: () => void
+  onOpenNotificationSettings: () => void
   /** The automatic cleanup card, shown across both columns. */
   autoClean?: ReactNode
 }
@@ -87,10 +88,16 @@ export function SettingsPanel(p: SettingsPanelProps) {
             <div className="pt-4">
               <div className="text-[11px] uppercase tracking-wider text-muted mb-2">{t('settings.preview')}</div>
               <AlertPreview title={p.preview.title} body={p.preview.body} dimmed={!s.alertsEnabled}/>
-              <Button variant="secondary" size="sm" icon="sparkles" className="mt-4" disabled={p.testing}
-                      onClick={p.onTestAlert}>
-                {t('settings.testAlert')}
-              </Button>
+              <div className="flex flex-wrap gap-2 mt-4">
+                <Button variant="secondary" size="sm" icon="sparkles" disabled={p.testing}
+                        onClick={p.onTestAlert}>
+                  {t('settings.testAlert')}
+                </Button>
+                <Button variant="ghost" size="sm" onClick={p.onOpenNotificationSettings}>
+                  {t('settings.openNotificationSettings')}
+                </Button>
+              </div>
+              <p className="text-xs text-muted mt-2 leading-snug">{t('settings.notificationsHint')}</p>
             </div>
           </div>
         </Card>
