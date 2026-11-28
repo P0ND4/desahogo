@@ -9,7 +9,7 @@
 See *everything* on your disk, sorted by category, and free up space safely with one click.
 Open source, native, macOS only.
 
-**English** · [Español](README.es.md)
+**English** · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [Türkçe](README.tr.md)
 
 [![Download DMG](https://img.shields.io/badge/Download-Desahogo.dmg-9B72CB?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/P0ND4/desahogo/releases/latest/download/Desahogo.dmg)
 [![Homebrew](https://img.shields.io/badge/brew-install-4285F4?style=for-the-badge&logo=homebrew&logoColor=white)](#homebrew)
@@ -50,8 +50,12 @@ simulators, `node_modules`, app caches, logs… Desahogo walks **every file on y
   duplicates, uninstaller, automatic cleanup, move to an external drive and menu bar alerts. [See below](#tools).
 - **Command line**: the `desahogo` command scans, cleans and recommends from the terminal.
   [See below](#command-line).
-- **Speaks your language**: English and Spanish, picked automatically from macOS and switchable at any
-  time. [Add yours](CONTRIBUTING.md#add-a-language).
+- **Keeps working in the background**: closing the window keeps Desahogo running in the menu bar, with no
+  Dock icon, so alerts and automatic cleanup keep working. Quit with **Quit Desahogo** or ⌘Q, and turn on
+  **Open at login** to start it hidden in the menu bar.
+- **Speaks your language**: English, Español, Português (Brasil), Français, Deutsch, Italiano, Nederlands,
+  日本語, 简体中文, 한국어, Русский and Türkçe, picked automatically from macOS and switchable at any time.
+  [Add yours](CONTRIBUTING.md#add-a-language).
 - **Made for any screen**: native full screen (green button or ⌃⌘F), double-click the top bar to zoom, and a
   layout that grows with the window.
 
@@ -76,7 +80,7 @@ Beyond the overview, Desahogo has a sidebar with six more sections (⌘1–⌘7)
 | **Menu bar & alerts** | Free space always visible in the menu bar, quick actions, and a notification when you drop below your threshold (10 GB by default). |
 | **Automatic cleanup** | In Settings, pick which safe sources to clean daily, weekly or monthly: app caches, logs, Xcode DerivedData, simulator, npm and Gradle caches, package caches, Slack/Discord/Spotify caches, device support files and forgotten project dependencies. Everything goes to the **Trash**, it never runs permanent actions, and a notification tells you how much it freed ("Desahogo freed 3.2 GB"). |
 | **Move to external drive** | For large files you want to keep (videos, ISOs, iPhone backups): pick a connected drive from the Overview or the Space map. Every file is copied, read back and checked with SHA-256; the original goes to the Trash only after its copy is verified. |
-| **Settings** | Alert threshold, menu bar options, keep running when the window is closed, language and automatic cleanup. |
+| **Settings** | Alert threshold, menu bar options, keep running when the window is closed, open at login, language and automatic cleanup. |
 
 **Safety first:** file removals always go to the Trash. Actions that delete permanently (Docker, Homebrew,
 simulators, snapshots, Ollama models) are labeled *Permanent*, show the exact command that will run and need an explicit

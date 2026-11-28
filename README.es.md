@@ -9,7 +9,7 @@
 Mira *todo* lo que hay en tu disco, ordenado por categorías, y libera espacio de forma segura con un clic.
 Código abierto, nativo, solo para macOS.
 
-[English](README.md) · **Español**
+[English](README.md) · **Español** · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [Türkçe](README.tr.md)
 
 [![Descargar DMG](https://img.shields.io/badge/Descargar-Desahogo.dmg-9B72CB?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/P0ND4/desahogo/releases/latest/download/Desahogo.dmg)
 [![Homebrew](https://img.shields.io/badge/brew-install-4285F4?style=for-the-badge&logo=homebrew&logoColor=white)](#homebrew)
@@ -53,7 +53,11 @@ categorías y te muestra exactamente qué está ocupando tu espacio.
   la barra de menús. [Ver abajo](#herramientas).
 - **Línea de comandos**: el comando `desahogo` analiza, limpia y recomienda desde la terminal.
   [Ver abajo](#línea-de-comandos).
-- **Habla tu idioma**: inglés y español, elegido automáticamente según tu macOS y con selector en la app.
+- **Sigue funcionando en segundo plano**: al cerrar la ventana, Desahogo sigue activo en la barra de menús,
+  sin icono en el Dock, así que las alertas y la limpieza automática siguen funcionando. Sal con **Salir de
+  Desahogo** o ⌘Q, y activa **Abrir al iniciar sesión** para que arranque oculto en la barra de menús.
+- **Habla tu idioma**: English, Español, Português (Brasil), Français, Deutsch, Italiano, Nederlands,
+  日本語, 简体中文, 한국어, Русский y Türkçe, elegido automáticamente según tu macOS y con selector en la app.
   [Añade el tuyo](CONTRIBUTING.md#add-a-language).
 - **Para cualquier pantalla**: pantalla completa nativa (botón verde o ⌃⌘F), doble clic en la barra
   superior para ampliar la ventana y un diseño que crece con ella.
@@ -77,7 +81,7 @@ Además del resumen, Desahogo tiene una barra lateral con seis secciones más (�
 | **Barra de menús y alertas** | El espacio libre siempre visible en la barra de menús, acciones rápidas y una notificación cuando bajas del umbral (10 GB por defecto). |
 | **Limpieza automática** | En Ajustes, elige qué fuentes seguras limpiar cada día, semana o mes: cachés de apps, registros, DerivedData de Xcode, cachés del simulador, npm y Gradle, cachés de paquetes, cachés de Slack/Discord/Spotify, archivos de soporte de dispositivos y dependencias de proyectos olvidados. Todo va a la **Papelera**, nunca ejecuta acciones permanentes y una notificación te dice cuánto liberó ("Desahogo liberó 3,2 GB"). |
 | **Mover a un disco externo** | Para archivos grandes que quieres conservar (vídeos, ISOs, copias del iPhone): elige un disco conectado desde el Resumen o el Mapa de espacio. Cada archivo se copia, se vuelve a leer y se comprueba con SHA-256; el original va a la Papelera solo después de verificar su copia. |
-| **Ajustes** | Umbral de aviso, opciones de la barra de menús, seguir abierto al cerrar la ventana, idioma y limpieza automática. |
+| **Ajustes** | Umbral de aviso, opciones de la barra de menús, seguir abierto al cerrar la ventana, abrir al iniciar sesión, idioma y limpieza automática. |
 
 **La seguridad primero:** los archivos siempre van a la Papelera. Las acciones que borran de forma
 permanente (Docker, Homebrew, simuladores, instantáneas, modelos de Ollama) aparecen como *Permanente*, muestran el comando
