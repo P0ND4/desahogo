@@ -77,6 +77,29 @@ func (r LeftoverRule) Matches(entry, bundleID string, names []string) bool {
 	return r.match(entry, bundleID, names)
 }
 
+// LeftoverMatch says how a leftover was tied to its app.
+type LeftoverMatch string
+
+const (
+	// MatchBundleID means the entry is named after the app's bundle identifier.
+	MatchBundleID LeftoverMatch = "bundleId"
+	// MatchName means only the app's name matched. Vendors often share folders
+	// named after a product or company, so these are only possible leftovers.
+	MatchName LeftoverMatch = "name"
+)
+
+// Match is Matches plus how the entry matched: by bundle ID whenever the
+// identifier alone is enough, by name otherwise.
+func (r LeftoverRule) Match(entry, bundleID string, names []string) (LeftoverMatch, bool) {
+	if !r.Matches(entry, bundleID, names) {
+		return "", false
+	}
+	if r.match(entry, bundleID, nil) {
+		return MatchBundleID, true
+	}
+	return MatchName, true
+}
+
 func eq(a, b string) bool { return strings.EqualFold(a, b) }
 
 func isID(suffix string) func(string, string, []string) bool {

@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {backend, demoUninstallerParam, errorMessage} from '../lib/backend'
 import type {AppDetail, InstalledApp, UninstallResult} from '../lib/types'
-import {selectedLeftovers, sortApps, toggleLeftover, withSizes, type AppSort} from '../lib/uninstaller'
+import {defaultLeftoverSelection, selectedLeftovers, sortApps, toggleLeftover, withSizes, type AppSort} from '../lib/uninstaller'
 
 export type UninstallerStatus = 'loading' | 'ready' | 'error'
 
@@ -35,7 +35,7 @@ export function useUninstaller() {
       const d = await backend.getAppLeftovers(path)
       if (selection.current !== path) return
       setDetail(d)
-      setChosen(new Set(d.leftovers.map(l => l.path)))
+      setChosen(defaultLeftoverSelection(d))
       setApps(prev => prev.map(a => (a.path === path ? {...a, bytes: d.app.bytes, running: d.app.running} : a)))
     } catch (e) {
       if (selection.current === path) setDetailError(errorMessage(e))

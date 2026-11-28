@@ -290,6 +290,8 @@ export const en = {
     bundle: 'App bundle',
     leftoversTitle: 'Leftovers in your Library',
     noLeftovers: 'This app left nothing in your Library.',
+    matchedByName: 'Matched by name',
+    matchedByNameHint: 'Found only by the app\'s name, so another app from the same vendor may use it. Left unselected; check it if it belongs to this app.',
     loadingLeftovers: 'Looking for leftovers…',
     toFree: 'To free',
     leftoversLabel: 'Leftovers selected: {count}',

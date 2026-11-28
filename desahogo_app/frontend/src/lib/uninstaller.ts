@@ -1,5 +1,5 @@
 // Pure helpers for the Uninstaller section: sorting, searching and totals.
-import type {AppDetail, InstalledApp} from './types'
+import type {AppDetail, AppLeftover, InstalledApp} from './types'
 
 export type AppSort = 'size' | 'name' | 'lastUsed'
 
@@ -53,6 +53,16 @@ export function uninstallTotals(detail: AppDetail, selected: ReadonlySet<string>
 /** Selected leftover paths in display order; paths that are not leftovers of this app are dropped. */
 export function selectedLeftovers(detail: AppDetail, selected: ReadonlySet<string>): string[] {
   return detail.leftovers.filter(l => selected.has(l.path)).map(l => l.path)
+}
+
+/** Found only by the app's name: vendors may share such folders, so the user must opt in. */
+export function isPossibleLeftover(l: AppLeftover): boolean {
+  return l.matchedBy === 'name'
+}
+
+/** Leftovers selected when an app is opened: every bundle ID match, no name-only match. */
+export function defaultLeftoverSelection(detail: AppDetail): Set<string> {
+  return new Set(detail.leftovers.filter(l => !isPossibleLeftover(l)).map(l => l.path))
 }
 
 export function toggleLeftover(selected: ReadonlySet<string>, path: string): Set<string> {

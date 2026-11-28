@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest'
 import type {AppDetail, InstalledApp} from './types'
 import {
-  appColor, appMonogram, filterApps, measuredTotal, selectedLeftovers, sortApps, toggleLeftover, uninstallTotals,
-  withSizes,
+  appColor, appMonogram, defaultLeftoverSelection, filterApps, isPossibleLeftover, measuredTotal, selectedLeftovers,
+  sortApps, toggleLeftover, uninstallTotals, withSizes,
 } from './uninstaller'
 
 const app = (name: string, bytes: number, lastUsedMs: number, bundleId = `com.example.${name.replace(/\W/g, '')}`): InstalledApp =>
@@ -83,5 +83,38 @@ describe('monogram chip', () => {
   it('picks a stable color per bundle ID', () => {
     expect(appColor('com.example.Zeta')).toBe(appColor('com.example.Zeta'))
     expect(appColor('com.example.Zeta')).toMatch(/^#[0-9A-F]{6}$/i)
+  })
+})
+
+describe('defaultLeftoverSelection', () => {
+  const detail: AppDetail = {
+    app: app('Visual Studio Code', 100, 0, 'com.microsoft.VSCode'),
+    leftovers: [
+      {path: '/L/Caches/com.microsoft.VSCode', kind: 'caches', bytes: 10, matchedBy: 'bundleId'},
+      {path: '/L/Application Support/Code', kind: 'support', bytes: 20, matchedBy: 'name'},
+      {path: '/L/Preferences/com.microsoft.VSCode.plist', kind: 'preferences', bytes: 1, matchedBy: 'bundleId'},
+      {path: '/L/Logs/Visual Studio Code', kind: 'logs', bytes: 2, matchedBy: 'name'},
+    ],
+    totalBytes: 133,
+  }
+
+  it('selects bundle ID matches and leaves name-only matches unchecked', () => {
+    expect([...defaultLeftoverSelection(detail)]).toEqual([
+      '/L/Caches/com.microsoft.VSCode', '/L/Preferences/com.microsoft.VSCode.plist',
+    ])
+  })
+
+  it('treats leftovers without a match kind as bundle ID matches', () => {
+    const legacy: AppDetail = {...detail, leftovers: [{path: '/L/Caches/x', kind: 'caches', bytes: 1}]}
+    expect([...defaultLeftoverSelection(legacy)]).toEqual(['/L/Caches/x'])
+  })
+
+  it('flags name-only matches as possible leftovers', () => {
+    expect(detail.leftovers.map(isPossibleLeftover)).toEqual([false, true, false, true])
+  })
+
+  it('still lets the user pick a name-only match', () => {
+    const chosen = toggleLeftover(defaultLeftoverSelection(detail), '/L/Application Support/Code')
+    expect(selectedLeftovers(detail, chosen)).toContain('/L/Application Support/Code')
   })
 })

@@ -436,3 +436,43 @@ func TestUninstallKeepsLeftoversWhenTheAppCannotMove(t *testing.T) {
 		t.Fatalf("leftovers moved without the app: %v", f.bin.moved)
 	}
 }
+
+func TestLeftoversSayWhetherTheyMatchedByBundleIDOrName(t *testing.T) {
+	f := newUninstFixture(t)
+	code := makeApp(t, f.apps, "Visual Studio Code.app", "com.microsoft.VSCode", "Code", "1", 1)
+	lib := filepath.Join(f.home, "Library")
+	writeFile(t, filepath.Join(lib, "Application Support", "Code", "x"), 10)
+	writeFile(t, filepath.Join(lib, "Caches", "com.microsoft.VSCode", "x"), 10)
+	writeFile(t, filepath.Join(lib, "Preferences", "com.microsoft.VSCode.plist"), 10)
+	writeFile(t, filepath.Join(lib, "Logs", "Visual Studio Code", "x"), 10)
+	if _, err := f.svc.List(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	d, err := f.svc.Leftovers(context.Background(), code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]domain.LeftoverMatch{}
+	for _, l := range d.Leftovers {
+		got[strings.TrimPrefix(l.Path, lib+"/")] = l.MatchedBy
+	}
+	want := map[string]domain.LeftoverMatch{
+		"Application Support/Code":               domain.MatchName,
+		"Caches/com.microsoft.VSCode":            domain.MatchBundleID,
+		"Preferences/com.microsoft.VSCode.plist": domain.MatchBundleID,
+		"Logs/Visual Studio Code":                domain.MatchName,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("leftovers = %v", got)
+	}
+	for p, m := range want {
+		if got[p] != m {
+			t.Errorf("%s matchedBy = %q, want %q", p, got[p], m)
+		}
+	}
+	// Name matches stay removable when the user picks them.
+	res, err := f.svc.Uninstall(context.Background(), code, []string{filepath.Join(lib, "Application Support", "Code")})
+	if err != nil || !res.AppMoved || res.MovedItems != 2 {
+		t.Fatalf("uninstall = %+v, %v", res, err)
+	}
+}

@@ -51,6 +51,9 @@ type AppLeftover struct {
 	Path  string              `json:"path"`
 	Kind  domain.LeftoverKind `json:"kind"`
 	Bytes int64               `json:"bytes"`
+	// MatchedBy is MatchName for possible leftovers found only by the app's
+	// name, which the UI leaves unselected by default.
+	MatchedBy domain.LeftoverMatch `json:"matchedBy"`
 }
 
 // AppDetail is an app with everything uninstalling it can remove.
@@ -340,7 +343,11 @@ func (s *UninstallerService) findLeftovers(a listedApp) []AppLeftover {
 			continue
 		}
 		for _, e := range entries {
-			if e.IsSymlink || !rule.Matches(e.Name, a.app.BundleID, a.names) {
+			if e.IsSymlink {
+				continue
+			}
+			how, ok := rule.Match(e.Name, a.app.BundleID, a.names)
+			if !ok {
 				continue
 			}
 			p := filepath.Join(dir, e.Name)
@@ -348,7 +355,7 @@ func (s *UninstallerService) findLeftovers(a listedApp) []AppLeftover {
 				continue
 			}
 			seen[p] = true
-			out = append(out, AppLeftover{Path: p, Kind: rule.Kind})
+			out = append(out, AppLeftover{Path: p, Kind: rule.Kind, MatchedBy: how})
 		}
 	}
 	return out
