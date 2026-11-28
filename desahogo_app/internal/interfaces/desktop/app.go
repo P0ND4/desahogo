@@ -57,6 +57,8 @@ type Deps struct {
 	SetHideOnClose func(hide bool)
 	// AutoClean runs the scheduled Trash-only cleanup. Optional.
 	AutoClean *application.AutoCleanService
+	// Move copies large items to an external drive, verified. Optional.
+	Move *application.MoveService
 	// Guard keeps manual scans and cleanups apart from the automatic cleanup. Optional.
 	Guard *application.ActivityGuard
 	// ShowWindow and Quit default to the Wails runtime; tests replace them.
@@ -75,6 +77,9 @@ type App struct {
 
 	dupMu     sync.Mutex
 	dupCancel context.CancelFunc
+
+	moveMu     sync.Mutex
+	moveCancel context.CancelFunc
 }
 
 // New creates the bound application.
