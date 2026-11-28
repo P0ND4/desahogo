@@ -4,7 +4,7 @@ import * as App from '../../wailsjs/go/desktop/App'
 import {EventsOn, WindowToggleMaximise} from '../../wailsjs/runtime/runtime'
 import type {
   AutoCleanRun, AutoCleanStatus, AppDetail, CleanPreview, CleanResult, DuplicateProgress, DuplicatesReport, DuplicatesTrashResult, GrowthReport,
-  HistoryOverview, InstalledApp, Overview,
+  ExternalVolume, HistoryOverview, InstalledApp, MoveProgress, MoveResult, Overview,
   RecommendationResult, RecommendationsReport, ScanProgress, ScanResult, Settings, SpaceFolder, UninstallResult,
 } from './types'
 import {parseSection, type SectionId} from './navigation'
@@ -16,6 +16,7 @@ import {
 } from './demo'
 import {demoCompare, demoHistory} from './demoHistory'
 import {demoAutoCleanRun, demoAutoCleanSettings, demoAutoCleanStatus} from './demoAutoClean'
+import {demoMoveProgress, demoMoveResult, demoVolumes} from './demoMove'
 import {domain} from '../../wailsjs/go/models'
 
 export interface Backend {
@@ -55,6 +56,16 @@ export interface Backend {
   getHistory(): Promise<HistoryOverview>
   /** What grew and shrank between two recorded scans; '' means latest (to) or the default baseline (from). */
   compareSnapshots(fromId: string, toId: string): Promise<GrowthReport>
+  /** Read-only: connected drives files can be moved to. */
+  listExternalVolumes(): Promise<ExternalVolume[]>
+  /** Copies the items to the drive, verifies every copy, then moves each original to the Trash. Results arrive as events. */
+  startMoveToVolume(paths: string[], mount: string): Promise<void>
+  /** Stops the move; the item being copied is removed from the drive and its original stays. */
+  cancelMove(): Promise<void>
+  onMoveProgress(cb: (p: MoveProgress) => void): () => void
+  onMoveDone(cb: (r: MoveResult) => void): () => void
+  onMoveError(cb: (message: string) => void): () => void
+  onMoveCancelled(cb: (r: MoveResult) => void): () => void
   /** Menu bar and low-space alert settings. */
   getSettings(): Promise<Settings>
   /** Saves and applies the settings; returns them as stored (threshold clamped). */
@@ -103,6 +114,13 @@ const wailsBackend: Backend = {
   exploreFolder: path => App.ExploreFolder(path) as Promise<SpaceFolder>,
   getHistory: () => App.GetHistory() as Promise<HistoryOverview>,
   compareSnapshots: (fromId, toId) => App.CompareSnapshots(fromId, toId) as Promise<GrowthReport>,
+  listExternalVolumes: () => App.ListExternalVolumes() as Promise<ExternalVolume[]>,
+  startMoveToVolume: (paths, mount) => App.StartMoveToVolume(paths, mount),
+  cancelMove: () => App.CancelMove(),
+  onMoveProgress: cb => EventsOn('move:progress', cb),
+  onMoveDone: cb => EventsOn('move:done', cb),
+  onMoveError: cb => EventsOn('move:error', cb),
+  onMoveCancelled: cb => EventsOn('move:cancelled', cb),
   getSettings: () => App.GetSettings() as Promise<Settings>,
   saveSettings: s => App.SaveSettings(domain.Settings.createFrom(s)) as Promise<Settings>,
   testAlert: () => App.TestAlert(),
@@ -120,6 +138,12 @@ const wailsBackend: Backend = {
 /** Demo scene selected with `?demo=idle|scanning|done|clean|cleaned` (plus optional `&section=<id>`) in a browser. */
 export type DemoScene = 'idle' | 'scanning' | 'done' | 'clean' | 'cleaned'
 
+/** Size of a demo item shown in the Overview (a typical 1.2 GB for anything else). */
+function demoItemBytes(path: string): number {
+  const items = [...demoResult.report.categories.flatMap(c => c.topItems), ...demoResult.report.largestFiles]
+  return items.find(i => i.path === path)?.bytes ?? 1.2e9
+}
+
 function createDemoBackend(): Backend {
   const listeners = {progress: new Set<(p: ScanProgress) => void>(), done: new Set<(r: ScanResult) => void>()}
   const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -132,6 +156,10 @@ function createDemoBackend(): Backend {
   const removedApps = new Set<string>()
   let settings: Settings = {...DEFAULT_SETTINGS, autoClean: {...demoAutoCleanSettings}}
   const autoRuns: AutoCleanRun[] = []
+  const move = {
+    progress: new Set<(p: MoveProgress) => void>(), done: new Set<(r: MoveResult) => void>(),
+    cancelled: new Set<(r: MoveResult) => void>(), timers: [] as ReturnType<typeof setTimeout>[],
+  }
   return {
     getOverview: async () => demoOverview,
     startScan: async () => {
@@ -192,6 +220,30 @@ function createDemoBackend(): Backend {
     exploreFolder: async path => (await wait(120), demoExploreFolder(path)),
     getHistory: async () => (await wait(200), demoHistory(demoHistoryParam === 'empty')),
     compareSnapshots: async (fromId, toId) => (await wait(150), demoCompare(fromId, toId)),
+    listExternalVolumes: async () => (await wait(300), demoMoveParam === 'none' ? [] : demoVolumes),
+    startMoveToVolume: async (paths, mount) => {
+      const total = paths.reduce((s, p) => s + demoItemBytes(p), 0)
+      // `&move=moving` freezes the progress for screenshots.
+      const steps = demoMoveParam === 'moving' ? [0.46] : [0.1, 0.3, 0.55, 0.8, 0.95]
+      move.timers = steps.map((f, i) => setTimeout(() => {
+        move.progress.forEach(cb => cb(demoMoveProgress(paths, total, f)))
+      }, 250 * (i + 1)))
+      if (demoMoveParam !== 'moving') {
+        move.timers.push(setTimeout(() => {
+          const r = demoMoveResult(paths, demoItemBytes, mount)
+          r.moved.forEach(m => demoForgetFolder(m.source))
+          move.done.forEach(cb => cb(r))
+        }, 250 * (steps.length + 1)))
+      }
+    },
+    cancelMove: async () => {
+      move.timers.forEach(clearTimeout)
+      move.cancelled.forEach(cb => cb({volume: '', moved: [], movedBytes: 0, failures: [], warnings: []}))
+    },
+    onMoveProgress: cb => on(move.progress, cb),
+    onMoveDone: cb => on(move.done, cb),
+    onMoveError: () => () => {},
+    onMoveCancelled: cb => on(move.cancelled, cb),
     getSettings: async () => ({...settings}),
     saveSettings: async next => {
       settings = withSetting(next, 'thresholdGB', next.thresholdGB)
@@ -277,6 +329,14 @@ export const demoHistoryParam: string | null = inWails
 export const demoSpaceMapPath: string | null = inWails
   ? null
   : new URLSearchParams(window.location.search).get('path')
+
+/**
+ * Demo-only deep link for the move to an external drive: `&move=choose|moving|done|none` opens the
+ * dialog for the largest movable file of the Overview (`none` shows no connected drive).
+ */
+export const demoMoveParam: string | null = inWails
+  ? null
+  : new URLSearchParams(window.location.search).get('move')
 
 export function errorMessage(e: unknown): string {
   if (typeof e === 'string') return e
