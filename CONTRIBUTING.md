@@ -28,7 +28,7 @@ Desahogo touches people's files. Trust is the whole product, so these rules are 
    (`TrashBin.Trash`). Permanent deletion only happens when the user empties the Trash on purpose.
 2. **Quick clean only touches data that rebuilds itself.** A new quick clean target must be something an
    app or tool regenerates on demand (caches, build products, logs). User content never qualifies.
-3. **The safety guard stays strict.** `domain.IsSafeToTrash` protects the home folder, its standard
+3. **The safety guard stays strict.** `cleanup.IsSafeToTrash` (`internal/domain/cleanup/cleanup.go`) protects the home folder, its standard
    folders, `~/Library`, Keychains and system files. Any change to it needs tests for both the newly
    allowed paths and the paths that must stay protected.
 4. **Show before acting.** The user always sees what will be moved and how much space it frees before
@@ -116,8 +116,9 @@ demo parameters:
 | `&history=empty` | History | Keeps a single scan, so there is nothing to compare yet |
 | `&move=choose\|moving\|done\|none` | Overview | Opens the move to an external drive dialog for the largest movable file (`none`: no drive connected) |
 
-The Settings section always shows the automatic cleanup card with demo runs (`src/lib/demoAutoClean.ts`).
-The demo data lives in `src/lib/demo.ts`. Never put real paths or personal data there.
+The Settings section always shows the automatic cleanup card with demo runs
+(`frontend/src/shared/lib/demoAutoClean.ts`). The demo data lives in `frontend/src/shared/lib/demo.ts`, with
+`demoHistory.ts` and `demoMove.ts` next to it. Never put real paths or personal data there.
 
 ### Build and package
 
@@ -146,26 +147,29 @@ desahogo/
 ├── desahogo_app/                     Wails desktop app (Go module)
 │   ├── main.go                       composition root of the app: wires adapters into use cases
 │   ├── cmd/desahogo/                 composition root of the command-line tool
-│   ├── internal/
+│   ├── internal/                     one Go package per feature, tests next to the code
 │   │   ├── domain/                   pure business rules, no I/O
-│   │   │   ├── category.go           category catalog (name, color, reclaimable)
-│   │   │   ├── classifier.go         path → category + aggregation group
-│   │   │   ├── breakdown.go          totals and top items per category
-│   │   │   ├── cleanup.go            quick clean targets and IsSafeToTrash guard
-│   │   │   ├── recommendation.go     recommendation catalog, kinds and allowlisted commands
-│   │   │   ├── recommendation_dev.go forgotten projects and developer tool rules
-│   │   │   ├── history.go            scan snapshots, growth comparison, free space samples
-│   │   │   ├── autoclean.go          schedule and the allowlist of automatic cleanup sources
-│   │   │   └── volume.go             external drive eligibility and file system warnings
-│   │   ├── application/              use cases and ports (interfaces)
-│   │   │   ├── ports.go              Walker, SizeMeter, TrashBin, DiskStats, Permissions, …
-│   │   │   ├── scan.go, clean.go     ScanService, QuickCleanService
-│   │   │   ├── recommendations*.go   RecommendationsService and its detectors
-│   │   │   ├── history.go            HistoryService
-│   │   │   ├── autoclean.go          AutoCleanService
-│   │   │   └── move.go               MoveService (verified move to an external drive)
+│   │   │   ├── category/             category catalog, classifier (path → category + group), breakdown
+│   │   │   ├── cleanup/              quick clean targets and the IsSafeToTrash guard
+│   │   │   ├── recommendation/       recommendation catalog, kinds, allowlisted commands, developer rules
+│   │   │   ├── history/              scan snapshots, growth comparison, free space samples
+│   │   │   ├── autoclean/            schedule and the allowlist of automatic cleanup sources
+│   │   │   ├── duplicates/           duplicate finder rules (minimum size, skipped folders, keeper)
+│   │   │   ├── apps/                 uninstaller rules (uninstallable bundles, app names)
+│   │   │   ├── settings/             user settings, alert limits and FormatBytes
+│   │   │   └── volume/               external drive eligibility and file system warnings
+│   │   ├── application/              use cases, one package each
+│   │   │   ├── ports/                Walker, SizeMeter, TrashBin, DiskStats, Permissions, … and shared errors
+│   │   │   ├── scan/                 ScanService, space map and HistoryService
+│   │   │   ├── clean/                QuickCleanService
+│   │   │   ├── recommendations/      RecommendationsService and its detectors
+│   │   │   ├── duplicates/           DuplicatesService
+│   │   │   ├── uninstaller/          UninstallerService
+│   │   │   ├── autoclean/            AutoCleanService
+│   │   │   ├── move/                 MoveService (verified move to an external drive)
+│   │   │   └── monitor/              menu bar item and notifications, with their translated texts
 │   │   ├── infrastructure/
-│   │   │   ├── fswalk/               concurrent walker and size meter
+│   │   │   ├── fswalk/               concurrent walker, size meter and file lister
 │   │   │   ├── filehash/             hashing for duplicates
 │   │   │   ├── filecopy/             streaming copy with SHA-256 verification
 │   │   │   ├── execrun/              allowlisted command runner (no shell)
@@ -173,15 +177,31 @@ desahogo/
 │   │   │   ├── settingsfile/         private JSON settings store
 │   │   │   ├── historyfile/          private snapshot and sample store
 │   │   │   ├── autocleanlog/         private automatic cleanup run log
-│   │   │   └── macos/                Trash (NSFileManager via cgo), statfs, volumes, Full Disk Access
+│   │   │   ├── loginitem/            LaunchAgent that opens Desahogo at login
+│   │   │   ├── oplock/               lock that keeps the app and the CLI from cleaning at the same time
+│   │   │   └── macos/                one package per macOS service:
+│   │   │       ├── trash/            Trash (NSFileManager via cgo)
+│   │   │       ├── system/           statfs, purgeable space, clones, Full Disk Access, admin scripts
+│   │   │       ├── volumes/          mounted volume inspection
+│   │   │       ├── syscmd/           system tools at fixed absolute paths
+│   │   │       ├── window/           window and background mode
+│   │   │       ├── statusitem/       menu bar item
+│   │   │       └── notify/           notifications
 │   │   └── interfaces/
-│   │       ├── desktop/              Wails-bound App: methods and events for the UI
+│   │       ├── desktop/              Wails-bound App: methods, events and menus for the UI
 │   │       └── cli/                  desahogo commands: parsing, output and exit codes
 │   ├── frontend/                     React + TypeScript + Tailwind v4
-│   │   ├── src/components/           atoms → molecules → organisms → templates
-│   │   ├── src/containers/           wire hooks to presentational components
-│   │   ├── src/hooks/                state and backend calls
-│   │   ├── src/lib/                  backend adapter, types, formatting, demo data
+│   │   ├── src/app/                  app container, shared providers and keyboard shortcuts
+│   │   ├── src/features/<feature>/   one folder per section (overview, recommendations, space-map, history,
+│   │   │                             duplicates, uninstaller, settings, move-to-drive), each with
+│   │   │                             components/, containers/, hooks/ and lib/
+│   │   ├── src/shared/               code used by more than one feature
+│   │   │   ├── components/           atoms → molecules → organisms → templates
+│   │   │   ├── hooks/                generic hooks
+│   │   │   └── lib/                  backend adapter, types, formatting, navigation, demo data
+│   │   ├── src/i18n/                 i18n.ts, messages/ (one catalog per language) and providers/
+│   │   ├── src/styles/               theme tokens (index.css)
+│   │   ├── tests/                    unit tests, mirroring src/ (tests/features/<feature>/lib, tests/shared/lib, …)
 │   │   └── wailsjs/                  generated bindings (do not edit by hand)
 │   └── build/                        app icon and macOS bundle config
 ├── desahogo_docs/                    icon and README screenshots
@@ -190,6 +210,39 @@ desahogo/
 └── .github/                          CI, release, CODEOWNERS, PR template
 ```
 
+### Frontend layout
+
+- **`frontend/src/features/<feature>/`** holds everything that belongs to one section of the app. A
+  feature may embed another feature's container (Overview and Space map both open the `move-to-drive`
+  dialog), but anything two features need in common moves to `frontend/src/shared/`, which never imports
+  from a feature.
+- **`frontend/src/shared/`** holds the reusable pieces: atomic components, generic hooks and `lib/` (the
+  backend adapter, shared types, formatting, navigation and demo data).
+- **`frontend/src/app/`** composes the features into the app: the top-level container, the providers that
+  several features share (scan and duplicates state) and the keyboard shortcuts.
+- **`.ts` and `.tsx` files never share a folder.** Components and containers (`.tsx`) live in `components/`
+  and `containers/`; hooks and plain logic (`.ts`) live in `hooks/` and `lib/`. The only exceptions are the
+  entry points at the root of `src/` (`main.tsx`, `App.tsx`, `vite-env.d.ts`); in `frontend/src/i18n/` the
+  provider sits in `providers/` and the catalogs in `messages/`.
+- **Tests live in `frontend/tests/`**, mirroring `src/`: the tests for
+  `frontend/src/features/space-map/lib/treemap.ts` are in
+  `frontend/tests/features/space-map/lib/treemap.test.ts`.
+  Keeping them out of `src/` keeps the app sources free of test files; Vitest finds them through its default
+  `*.test.ts` pattern and `tsconfig.json` includes `tests` so they are typechecked.
+
+### Go layout
+
+- **One package per feature** in each layer: `internal/domain/cleanup`, `internal/application/clean`,
+  `internal/infrastructure/macos/trash`, and so on. Packages are small, their names say what they do, and an
+  import such as `cleanup.IsSafeToTrash` reads as a sentence.
+- **Ports live in their own package**, `internal/application/ports`, so every use case and every adapter
+  can depend on them without depending on each other.
+- **Go tests stay next to the code they cover** (`cleanup.go` and `cleanup_test.go` in the same folder).
+  This is deliberate: Go compiles a test together with the package in its directory, so white-box tests
+  (`package cleanup`) can only reach unexported functions and fields from there, and `go test
+  ./internal/domain/cleanup/` runs exactly the tests of one feature. Fakes for the ports live in the
+  `fakes_test.go` (or `*_fakes_test.go`) file of the package that uses them.
+
 ## Architecture rules
 
 Desahogo follows a clean (hexagonal) architecture. Dependencies point inward only:
@@ -197,20 +250,23 @@ Desahogo follows a clean (hexagonal) architecture. Dependencies point inward onl
 ```
 interfaces/desktop ─┐
 interfaces/cli ─────┤
-infrastructure ─────┼──▶ application ──▶ domain
+infrastructure/* ───┼──▶ application/* ──▶ application/ports ──▶ domain/*
 main.go ────────────┤
 cmd/desahogo ───────┘
 ```
 
-- `domain` imports nothing from the project and does no I/O. Every rule here is unit tested.
-- `application` depends on `domain` and on the ports in `ports.go`, never on `infrastructure` or Wails.
-- `infrastructure` implements the ports. macOS-specific code goes in `infrastructure/macos` behind a
-  `//go:build darwin` tag.
+- `internal/domain/*` packages import nothing from outside `internal/domain` and do no I/O. Every rule
+  there is unit tested.
+- `internal/application/*` packages depend on `internal/domain/*` and on the ports in
+  `internal/application/ports/`, never on `internal/infrastructure/` or Wails (only tests may use a real
+  adapter). A use case may compose others: `autoclean` runs `clean` and `recommendations`.
+- `internal/infrastructure/*` implements the ports. macOS-specific code goes in a package under
+  `internal/infrastructure/macos/` behind a `//go:build darwin` tag.
 - `interfaces/desktop` and `interfaces/cli` only translate between the UI or the terminal and use cases.
   They hold no business logic: the app and the CLI share the same use cases.
 - On the frontend, **presentational components** (`components/`) receive data and callbacks through props
   and never call the backend. **Containers and hooks** own state and backend calls. All backend access
-  goes through `src/lib/backend.ts`. Components may read the language with `useI18n()`.
+  goes through `frontend/src/shared/lib/backend.ts`. Components may read the language with `useI18n()`.
 
 If you add a method to the Wails-bound `App`, regenerate the bindings:
 
@@ -222,10 +278,10 @@ cd desahogo_app && wails generate module
 
 ### Fix or add a category rule
 
-1. Add a failing case to the table in `internal/domain/classifier_test.go` with the path, the expected
-   category and the expected group.
-2. Run `go test ./internal/domain/` and watch it fail.
-3. Add the rule in `internal/domain/classifier.go`. **Order matters:** the first matching rule wins
+1. Add a failing case to the table in `internal/domain/category/classifier_test.go` with the path, the
+   expected category and the expected group.
+2. Run `go test ./internal/domain/category/` and watch it fail.
+3. Add the rule in `internal/domain/category/classifier.go`. **Order matters:** the first matching rule wins
    (early rules, then bundle markers, then prefix rules, then extensions).
 4. Run the tests again until they pass.
 
@@ -236,65 +292,73 @@ Pick the group so that the user sees something meaningful: an `.app`, a cache fo
 
 1. Show in the issue or PR that the data is regenerated automatically and that removing it is safe while
    apps are closed. Link to the tool's documentation if possible.
-2. Add the target to `QuickCleanTargets` in `internal/domain/cleanup.go` and update
-   `TestQuickCleanTargetsOnlyCoverRegenerableLocations`.
+2. Add the target to `QuickCleanTargets` in `internal/domain/cleanup/cleanup.go` and update
+   `TestQuickCleanTargetsOnlyCoverRegenerableLocations` in `internal/domain/cleanup/cleanup_test.go`.
 3. Quick clean moves the **children** of the target to the Trash and keeps the folder itself. Make sure
    that is correct for your location.
 
 ### Add a developer detector
 
-1. Add the `RecommendationID` and its kind (`trash` or `command`) to `internal/domain/recommendation.go`.
-   Command recommendations must build their command from the fixed list there (or in
-   `recommendation_dev.go` for per-item commands, validating every argument), and are always permanent.
-2. Write a failing test in `internal/application/recommendations_devtools_test.go` (or
-   `recommendations_projects_test.go`) with the fakes from `recommendations_fakes_test.go`: no real home
-   folder, no real commands.
-3. Implement the detector in `internal/application/recommendations_devtools.go` and register it in
-   `detectors()` in `recommendations.go`. Items the user may want to keep (emulators, models, the newest
-   simulator runtime) start deselected.
-4. Add the title, description and notes to every i18n catalog, and a demo card to `frontend/src/lib/demo.ts`.
+1. Add the `RecommendationID` and its kind (`trash` or `command`) to
+   `internal/domain/recommendation/recommendation.go`. Command recommendations must build their command
+   from the fixed list there (or in `internal/domain/recommendation/recommendation_dev.go` for per-item
+   commands, validating every argument), and are always permanent.
+2. Write a failing test in `internal/application/recommendations/recommendations_devtools_test.go` (or
+   `recommendations_projects_test.go` in the same folder) with the fakes from
+   `internal/application/recommendations/recommendations_fakes_test.go`: no real home folder, no real
+   commands.
+3. Implement the detector in `internal/application/recommendations/recommendations_devtools.go` (system
+   detectors such as Docker live in `recommendations_detectors.go`, forgotten projects in
+   `recommendations_projects.go`) and register it in `detectors()` in
+   `internal/application/recommendations/recommendations.go`. Items the user may want to keep (emulators,
+   models, the newest simulator runtime) start deselected.
+4. Add the title, description and notes to every catalog in `frontend/src/i18n/messages/`, and a demo card
+   to `frontend/src/shared/lib/demo.ts`.
 
 ### Add an automatic cleanup source
 
 The automatic cleanup runs without the user watching, so it has the strictest rule: **only Trash-type
-sources from the allowlist in `internal/domain/autoclean.go`, never anything permanent.** A source must be
+sources from the allowlist in `internal/domain/autoclean/autoclean.go`, never anything permanent.** A source must be
 a quick clean target or a `trash` recommendation whose contents rebuild themselves or that the user
 explicitly selected. Command recommendations (Docker, Homebrew, simulators, snapshots, Ollama, conda) and
 user content (old downloads, large old files, Xcode archives, emulators, models) never qualify, and
 `AutoCleanSourceByID` rejects any recommendation that is not of kind `trash`. Update
-`internal/domain/autoclean_test.go` with every change to the list.
+`internal/domain/autoclean/autoclean_test.go` with every change to the list.
 
 ### Add a new category
 
-Add it to `internal/domain/category.go` with a name, a description, a color that fits the palette and the
-`Reclaimable` flag. Then update `TestEveryCategoryHasMetadata` and the demo data in
-`frontend/src/lib/demo.ts`.
+Add it to `internal/domain/category/category.go` with a name, a description, a color that fits the palette
+and the `Reclaimable` flag. Then update `TestEveryCategoryHasMetadata` in
+`internal/domain/category/classifier_test.go` and the demo data in `frontend/src/shared/lib/demo.ts`.
 
 ### Add a language
 
-1. Copy `desahogo_app/frontend/src/i18n/messages/en.ts` to `<code>.ts`, where `<code>` is a BCP 47 tag
+1. Copy `frontend/src/i18n/messages/en.ts` (inside `desahogo_app/`) to `<code>.ts` in the same folder, where `<code>` is a BCP 47 tag
    (for example `pl.ts`, or `zh-Hant.ts` when the script matters), type it as `Messages` and translate every
    value. Keep the `{placeholders}` untouched and use Apple's macOS terms for Trash, System Settings, Finder
    and Full Disk Access.
-2. Register it in `SUPPORTED_LANGUAGES` in `src/i18n/i18n.ts` with its native name (`Polski`), add the code
+2. Register it in `SUPPORTED_LANGUAGES` in `frontend/src/i18n/i18n.ts` with its native name (`Polski`), add the code
    to `LanguageCode`, and extend `matchSystemTag` there if the system tags need a region or script rule.
 3. Add the native labels in Go, each with a test that checks every language has every text:
    - `menuTranslations` in `internal/interfaces/desktop/menu.go` (Window menu);
-   - `monitorTranslations` in `internal/application/monitor_texts.go` (menu bar item, low-space and
+   - `monitorTranslations` in `internal/application/monitor/monitor_texts.go` (menu bar item, low-space and
      automatic cleanup notifications);
-   - `decimalComma` in `internal/domain/format.go` if the language writes `18,4 GB`.
-4. Run `npm test` and `go test ./...`: the catalog tests fail if any key is missing, extra, empty or has
+   - `decimalComma` in `internal/domain/settings/format.go` if the language writes `18,4 GB`.
+4. Run `npm test` and `go test ./...`: the catalog tests (`frontend/tests/i18n/i18n.test.ts`,
+   `internal/interfaces/desktop/menu_test.go`, `internal/application/monitor/monitor_texts_test.go`) fail if any key is missing, extra, empty or has
    different placeholders.
 
 TypeScript also refuses to compile a catalog with missing keys, so you cannot ship a half-translated language.
 
 ### UI changes
 
-- Never hard-code user-facing text: add it to `src/i18n/messages/en.ts` and every other catalog, then use
+- Never hard-code user-facing text: add it to `frontend/src/i18n/messages/en.ts` and every other catalog, then use
   `t('key')` from `useI18n()`. Format numbers with the `locale` from the same hook.
-- Use the theme tokens in `src/styles/index.css` (`bg`, `surface`, `surface-2`, `text`, `muted`, `blue`,
+- Use the theme tokens in `frontend/src/styles/index.css` (`bg`, `surface`, `surface-2`, `text`, `muted`, `blue`,
   `purple`, `pink`) and the `gradient-*` helpers instead of new hard-coded colors.
-- Put new pieces at the right atomic level, and keep them presentational.
+- Put new pieces in the feature that owns them (`frontend/src/features/<feature>/components/`), or at the
+  right atomic level in `frontend/src/shared/components/` when several features use them, and keep them
+  presentational.
 - Attach before/after screenshots to the PR (demo mode is perfect for this).
 - If you change the README screenshots, capture them from demo mode, never from your own disk.
 
@@ -317,7 +381,7 @@ The `desahogo` CLI (`internal/interfaces/cli`) follows these rules, and new comm
 We work test-first: write the failing test, make it pass, then refactor.
 
 ```bash
-# Frontend: unit tests, typecheck and production build
+# Frontend: unit tests (frontend/tests), typecheck and production build
 cd desahogo_app/frontend
 npm test
 npm run build
@@ -332,7 +396,9 @@ go test -race ./...
 Guidelines:
 
 - Domain and application code must be covered by unit tests through their public API.
-- Use the fakes pattern from `internal/application/*_test.go` for ports. Tests must never touch your real
+- Frontend tests go in `frontend/tests/`, at the same relative path as the file they cover in `src/`.
+- Go tests go next to the code they cover, in the same package folder (see [Go layout](#go-layout)).
+- Use the fakes pattern from `internal/application/*/fakes_test.go` for ports. Tests must never touch your real
   Trash, home folder or system files. Use `t.TempDir()` for real file system tests.
 - Tests must be deterministic: no sleeps, no dependency on the machine's disk contents.
 
@@ -343,7 +409,7 @@ CI runs all of the above on macOS for every pull request, and a PR cannot be mer
 - **Go:** `gofmt` formatting (CI fails otherwise), `go vet` clean, small packages, errors wrapped with
   context (`fmt.Errorf("...: %w", err)`), sentinel errors for conditions callers check (`ErrUnsafePath`).
 - **TypeScript:** strict mode with no `any` in new code, function components with typed props, and no
-  direct calls to the Wails bindings outside `src/lib/backend.ts`.
+  direct calls to the Wails bindings outside `frontend/src/shared/lib/backend.ts`.
 - **Language:** code, comments, UI text, commit messages and docs are written in English.
 - Keep changes focused. Unrelated refactors belong in their own PR.
 

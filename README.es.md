@@ -261,9 +261,10 @@ desahogo/
 ├── desahogo_app/                 app de escritorio con Wails
 │   ├── main.go                   raíz de composición de la app
 │   ├── cmd/desahogo/             raíz de composición de la línea de comandos
-│   ├── internal/
-│   │   ├── domain/               categorías, clasificador, reglas de limpieza, recomendaciones, historial y limpieza automática (puro)
-│   │   ├── application/          casos de uso: Scan, QuickClean, Recommendations, Duplicates, Uninstaller, SpaceMap, History, AutoClean, Move, Monitor + puertos
+│   ├── internal/                 un paquete de Go por funcionalidad, con los tests junto al código
+│   │   ├── domain/               reglas puras: category, cleanup, recommendation, history, autoclean, duplicates, apps, settings, volume
+│   │   ├── application/          casos de uso: scan (con mapa de espacio e historial), clean, recommendations, duplicates, uninstaller, autoclean, move, monitor
+│   │   │   └── ports/            interfaces de las que dependen los casos de uso (Walker, TrashBin, DiskStats, …)
 │   │   ├── infrastructure/
 │   │   │   ├── fswalk/           recorrido concurrente de archivos y medidor de tamaño
 │   │   │   ├── filehash/         hashes de inicio/fin y completos para duplicados
@@ -273,11 +274,18 @@ desahogo/
 │   │   │   ├── settingsfile/     ajustes en un JSON privado
 │   │   │   ├── historyfile/      historial privado de análisis y espacio libre
 │   │   │   ├── autocleanlog/     registro privado de la limpieza automática
-│   │   │   └── macos/            Papelera, espacio libre y purgable, volúmenes, acceso total, ventana, barra de menús, notificaciones
+│   │   │   ├── loginitem/        LaunchAgent que abre Desahogo al iniciar sesión
+│   │   │   ├── oplock/           bloqueo que impide que la app y la CLI limpien a la vez
+│   │   │   └── macos/            trash, system, volumes, syscmd, window, statusitem (barra de menús), notify
 │   │   └── interfaces/
 │   │       ├── desktop/          bindings de Wails, eventos y menús
 │   │       └── cli/              comandos, opciones y salida de desahogo
 │   └── frontend/                 React + TypeScript + Tailwind (atomic design, i18n)
+│       ├── src/app/              contenedor de la app, providers y atajos de teclado
+│       ├── src/features/         una carpeta por sección: components, containers, hooks, lib
+│       ├── src/shared/           atoms → templates, hooks y lib que usan varias funcionalidades
+│       ├── src/i18n/             catálogos de idiomas y provider
+│       └── tests/                tests unitarios, con la misma estructura que src/
 ├── desahogo_docs/                icono y capturas
 ├── packaging/homebrew/           plantillas del cask y de la fórmula de la CLI
 ├── scripts/                      make-dmg.sh, make-cli.sh, update-cask.sh, changelog-section.sh
