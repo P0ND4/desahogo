@@ -1,0 +1,160 @@
+<div align="center">
+
+<img src="desahogo_docs/assets/icon-256.png" width="128" alt="Desahogo icon"/>
+
+# Desahogo
+
+**Give your Mac room to breathe.**
+
+See *everything* on your disk, sorted by category, and free up space safely with one click.
+Open source, native, macOS only.
+
+[![Download DMG](https://img.shields.io/badge/Download-Desahogo.dmg-9B72CB?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/P0ND4/desahogo/releases/latest/download/Desahogo.dmg)
+[![Homebrew](https://img.shields.io/badge/brew-install-4285F4?style=for-the-badge&logo=homebrew&logoColor=white)](#homebrew)
+
+[![CI](https://github.com/P0ND4/desahogo/actions/workflows/ci.yml/badge.svg)](https://github.com/P0ND4/desahogo/actions/workflows/ci.yml)
+![macOS 11+](https://img.shields.io/badge/macOS-11%2B-131314)
+![Apple Silicon & Intel](https://img.shields.io/badge/Apple%20Silicon%20%26%20Intel-universal-131314)
+![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-D96570)](LICENSE)
+
+<img src="desahogo_docs/screenshots/done.png" alt="Desahogo dashboard showing disk usage by category" width="900"/>
+
+</div>
+
+## Why
+
+Small SSDs fill up fast, and most of the space goes to things you never see: Docker images, Xcode builds,
+simulators, `node_modules`, app caches, logs… Desahogo walks **every file on your startup disk**
+(millions of files in about 30 seconds), groups it into categories and shows exactly what is eating your space.
+
+## Features
+
+- **Full-disk scan by category**: Applications, System, App data, Caches, Logs, Developer, Downloads,
+  Photos, Videos, Audio, Documents, Archives & installers, Device backups, Trash and Other.
+- **What matters, grouped**: each `.app`, cache folder, `node_modules`, Xcode project build or iPhone backup
+  shows up as one item with its real size and file count.
+- **Largest files** across the whole disk.
+- **Quick clean**: one button that only touches data apps rebuild on their own (app caches, logs, Xcode
+  DerivedData, simulator caches, npm and Gradle caches). You see the size of each before confirming.
+- **Never deletes behind your back**: everything goes to the **Trash**, so you can restore it. Emptying the
+  Trash is a separate, explicit action.
+- **Safety guard**: your home folder, Documents, Desktop, Library, Keychains and system files can never be trashed from the app.
+- **Fast and light**: concurrent Go scanner, symlink-safe, counts hardlinks once and uses real on-disk
+  (allocated) sizes. The app is about 7 MB.
+- **Private**: no network access, no telemetry, no account.
+
+<div align="center">
+<img src="desahogo_docs/screenshots/clean.png" alt="Quick clean dialog" width="440"/>
+<img src="desahogo_docs/screenshots/scanning.png" alt="Scan in progress" width="440"/>
+</div>
+
+## Install
+
+### Download
+
+1. Download **[Desahogo.dmg](https://github.com/P0ND4/desahogo/releases/latest/download/Desahogo.dmg)**.
+2. Open it and drag **Desahogo** to **Applications**.
+3. The first time, macOS will say it cannot verify the developer (see [why](#why-the-gatekeeper-warning)).
+   Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
+   Or run once in Terminal:
+
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/Desahogo.app
+   ```
+
+### Homebrew
+
+```bash
+brew install --cask p0nd4/tap/desahogo
+```
+
+The cask removes the quarantine flag for you, so it opens without the warning.
+
+### Grant Full Disk Access (recommended)
+
+macOS hides Mail, Messages, Safari and other protected folders from every app until you allow it.
+To scan absolutely everything: **System Settings → Privacy & Security → Full Disk Access → enable Desahogo**,
+then reopen the app. Desahogo shows a banner with a shortcut when the permission is missing.
+
+### Why the Gatekeeper warning?
+
+Desahogo is free and open source and is distributed without a paid Apple Developer account, so it is
+**ad-hoc signed but not notarized**. The code you run is the code in this repository, built by
+[GitHub Actions](.github/workflows/release.yml) on every release. You can always [build it yourself](#build-from-source).
+
+## Build from source
+
+Requirements: macOS 11+, Go 1.26+, Node 22+, Xcode Command Line Tools and the Wails CLI.
+
+```bash
+go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+git clone https://github.com/P0ND4/desahogo.git
+cd desahogo/desahogo_app
+
+wails dev                                  # run with hot reload
+wails build -platform darwin/universal     # build/bin/Desahogo.app
+```
+
+Package a DMG (needs `brew install create-dmg`):
+
+```bash
+scripts/make-dmg.sh v0.1.0                 # dist/Desahogo.dmg
+```
+
+Preview the UI in a browser with demo data (no Wails needed):
+
+```bash
+cd desahogo_app/frontend && npm install && npm run dev
+# open http://localhost:5173/?demo=done   (scenes: idle, scanning, done, clean)
+```
+
+## Tests
+
+```bash
+cd desahogo_app/frontend && npm test && npm run build   # frontend unit tests + typecheck
+cd .. && go test -race ./...                             # Go tests (needs frontend/dist)
+```
+
+## Architecture
+
+Clean / hexagonal architecture: the business rules have no I/O and are fully unit tested.
+
+```
+desahogo/
+├── desahogo_app/                 Wails desktop app
+│   ├── main.go                   composition root
+│   ├── internal/
+│   │   ├── domain/               categories, classifier, aggregation, cleanup rules (pure)
+│   │   ├── application/          use cases: Scan, QuickClean + ports
+│   │   ├── infrastructure/
+│   │   │   ├── fswalk/           concurrent file walker and size meter
+│   │   │   └── macos/            Trash (NSFileManager), disk stats, Full Disk Access
+│   │   └── interfaces/desktop/   Wails bindings and scan events
+│   └── frontend/                 React + TypeScript + Tailwind (atomic design)
+├── desahogo_docs/                icon and screenshots
+├── packaging/homebrew/           cask template
+├── scripts/                      make-dmg.sh, update-cask.sh
+└── .github/workflows/            CI and release
+```
+
+## Releasing
+
+Push a tag and GitHub Actions builds the universal DMG and publishes the release:
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+To update the Homebrew cask automatically, create the repository `<owner>/homebrew-tap` (with at least a
+README on `main`) and add a `HOMEBREW_TAP_TOKEN` secret with write access to it.
+
+## Contributing
+
+Issues and pull requests are welcome. Please keep the safety rules intact: Desahogo must never permanently
+delete anything without an explicit user action, and quick clean only targets data that rebuilds itself.
+
+## License
+
+[MIT](LICENSE). The color palette is inspired by Google's Gemini gradient. Desahogo is not affiliated
+with Google or Apple.

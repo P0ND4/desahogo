@@ -1,0 +1,55 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    env:
+      # Optional: a fine-grained token with write access to <owner>/homebrew-tap.
+      HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desahogo_app/go.mod
+          cache-dependency-path: desahogo_app/go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desahogo_app/frontend/package-lock.json
+
+      - name: Install build tools
+        run: |
+          go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+          brew install create-dmg
+
+      - name: Test
+        working-directory: desahogo_app
+        run: go test ./internal/...
+
+      - name: Build universal DMG
+        run: scripts/make-dmg.sh "$GITHUB_REF_NAME"
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/Desahogo.dmg dist/Desahogo.dmg.sha256 --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/Desahogo.dmg dist/Desahogo.dmg.sha256 \
+              --title "Desahogo $GITHUB_REF_NAME" --generate-notes
+          fi
+
+      - name: Update Homebrew tap
+        if: env.HOMEBREW_TAP_TOKEN != ''
+        run: scripts/update-cask.sh "$GITHUB_REF_NAME" "$(cut -d' ' -f1 dist/Desahogo.dmg.sha256)"

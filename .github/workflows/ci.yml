@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: desahogo_app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desahogo_app/go.mod
+          cache-dependency-path: desahogo_app/go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desahogo_app/frontend/package-lock.json
+
+      - name: Frontend install, test and build
+        working-directory: desahogo_app/frontend
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Go vet and test
+        run: |
+          go vet ./...
+          go test -race ./...
