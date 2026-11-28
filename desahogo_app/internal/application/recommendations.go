@@ -21,6 +21,8 @@ var (
 	ErrPathNotRecommended        = errors.New("path is not part of the recommendation")
 	ErrNothingSelected           = errors.New("no items selected")
 	ErrApplyRunning              = errors.New("a recommendation is already being applied")
+	// ErrNotTrashRecommendation: the Trash-only entry points refuse command recommendations.
+	ErrNotTrashRecommendation = errors.New("recommendation does not move items to the Trash")
 )
 
 // Reason codes explaining why a recommendation is not available (or not actionable).
@@ -200,18 +202,8 @@ func (s *RecommendationsService) detectors() []detector {
 // Analyze runs every detector concurrently. A failing or slow detector becomes
 // an unavailable recommendation; it never fails the analysis.
 func (s *RecommendationsService) Analyze(ctx context.Context) (RecommendationsReport, error) {
-	ds := s.detectors()
-	recs := make([]Recommendation, len(ds))
-	var wg sync.WaitGroup
-	for i, d := range ds {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			recs[i] = s.runDetector(ctx, d)
-		}()
-	}
-	wg.Wait()
-	if err := ctx.Err(); err != nil {
+	recs, err := s.runDetectors(ctx, s.detectors())
+	if err != nil {
 		return RecommendationsReport{}, err
 	}
 
@@ -228,6 +220,53 @@ func (s *RecommendationsService) Analyze(ctx context.Context) (RecommendationsRe
 	s.last = last
 	s.mu.Unlock()
 	return rep, nil
+}
+
+// AnalyzeTrash runs only the detectors of the given Trash recommendations;
+// command recommendations are ignored and none of their probes run. The
+// results replace those recommendations in the last analysis, so ApplyTrash
+// checks paths against them.
+func (s *RecommendationsService) AnalyzeTrash(ctx context.Context, ids []domain.RecommendationID) ([]Recommendation, error) {
+	want := map[domain.RecommendationID]bool{}
+	for _, id := range ids {
+		want[id] = domain.KindOf(id) == domain.KindTrash
+	}
+	var ds []detector
+	for _, d := range s.detectors() {
+		if want[d.id] {
+			ds = append(ds, d)
+		}
+	}
+	recs, err := s.runDetectors(ctx, ds)
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	if s.last == nil {
+		s.last = map[domain.RecommendationID]Recommendation{}
+	}
+	for _, r := range recs {
+		s.last[r.ID] = r
+	}
+	s.mu.Unlock()
+	return recs, nil
+}
+
+func (s *RecommendationsService) runDetectors(ctx context.Context, ds []detector) ([]Recommendation, error) {
+	recs := make([]Recommendation, len(ds))
+	var wg sync.WaitGroup
+	for i, d := range ds {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			recs[i] = s.runDetector(ctx, d)
+		}()
+	}
+	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return recs, nil
 }
 
 type detectorResult struct {
@@ -349,6 +388,17 @@ func (s *RecommendationsService) Apply(ctx context.Context, id string, paths []s
 	delete(s.last, rid) // the estimate is stale: a new analysis is required
 	s.mu.Unlock()
 	return res, nil
+}
+
+// ApplyTrash applies a Trash recommendation only: it moves the given analyzed
+// items to the Trash with the same checks as Apply, and refuses every command
+// recommendation before anything runs.
+func (s *RecommendationsService) ApplyTrash(ctx context.Context, id string, paths []string) (RecommendationResult, error) {
+	rid := domain.RecommendationID(id)
+	if domain.KindOf(rid) != domain.KindTrash || domain.HasItemCommands(rid) {
+		return RecommendationResult{}, fmt.Errorf("%w: %s", ErrNotTrashRecommendation, id)
+	}
+	return s.Apply(ctx, id, paths)
 }
 
 // selectItems returns the analyzed items matching keys, in order and without
