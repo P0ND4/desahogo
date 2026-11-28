@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
@@ -64,6 +65,90 @@ func TestIsSafeToTrash(t *testing.T) {
 	for _, tc := range cases {
 		if got := domain.IsSafeToTrash(home, tc.path); got != tc.want {
 			t.Errorf("IsSafeToTrash(%q) = %v, want %v", tc.path, got, tc.want)
+		}
+	}
+}
+
+// APFS volumes are case-insensitive and normalization-insensitive by default,
+// so protected folders must be recognized whatever their case or Unicode form.
+func TestIsSafeToTrashIgnoresCaseAndUnicodeForm(t *testing.T) {
+	home := "/Users/ana"
+	folders := []string{
+		"Library", "Documents", "Desktop", "Downloads", "Pictures", "Movies", "Music",
+		"Applications", "Public", ".Trash",
+		"Library/Caches", "Library/Logs", "Library/Application Support", "Library/Containers",
+		"Library/Group Containers", "Library/Developer", "Library/Preferences", "Library/Mobile Documents",
+		"Library/CloudStorage",
+	}
+	variants := func(s string) []string {
+		mixed := []rune(s)
+		for i := range mixed {
+			if i%2 == 0 {
+				mixed[i] = []rune(strings.ToUpper(string(mixed[i])))[0]
+			} else {
+				mixed[i] = []rune(strings.ToLower(string(mixed[i])))[0]
+			}
+		}
+		return []string{strings.ToLower(s), strings.ToUpper(s), string(mixed)}
+	}
+	for _, f := range folders {
+		for _, v := range variants(f) {
+			p := home + "/" + v
+			if domain.IsSafeToTrash(home, p) {
+				t.Errorf("IsSafeToTrash(%q) = true, want false", p)
+			}
+		}
+	}
+	for _, tree := range []string{".Trash", "Library/Keychains"} {
+		for _, v := range variants(tree) {
+			for _, p := range []string{home + "/" + v, home + "/" + v + "/login.keychain-db"} {
+				if domain.IsSafeToTrash(home, p) {
+					t.Errorf("IsSafeToTrash(%q) = true, want false", p)
+				}
+			}
+		}
+	}
+	blocked := []string{
+		"/USERS/ANA/Library",
+		"/users/ana/documents",
+		"/Users/ANA/library/keychains/login.keychain-db",
+		"/APPLICATIONS",
+		"/applications/Utilities/Terminal.app/Contents",
+		"/Users/ana/Library/../library",
+		"/Users/bob/secret",
+	}
+	for _, p := range blocked {
+		if domain.IsSafeToTrash(home, p) {
+			t.Errorf("IsSafeToTrash(%q) = true, want false", p)
+		}
+	}
+	// A home folder spelled in decomposed (NFD) form must match its composed (NFC) twin.
+	nfdHome := "/Users/jose\u0301"
+	nfcHome := "/Users/jos\u00e9"
+	if domain.IsSafeToTrash(nfcHome, nfdHome+"/Library") {
+		t.Errorf("NFD spelling of the home Library was allowed")
+	}
+	if !domain.IsSafeToTrash(nfcHome, nfcHome+"/Do\u0301cuments") {
+		t.Errorf("an accented look-alike of Documents is an ordinary folder and must stay allowed")
+	}
+	allowed := []string{
+		"/applications/Slack.app",
+		"/Applications/Slack.APP",
+		"/APPLICATIONS/Foo.App",
+		"/users/ana/Downloads/big.dmg",
+		"/Users/ana/library/caches/com.app",
+		"/Users/ana/LIBRARY/Keychains-notes.txt",
+		"/Users/ana/Documents/report.pdf",
+		nfdHome + "/Downloads/a.dmg",
+	}
+	allowedHome := map[string]string{nfdHome + "/Downloads/a.dmg": nfcHome}
+	for _, p := range allowed {
+		h := home
+		if v, ok := allowedHome[p]; ok {
+			h = v
+		}
+		if !domain.IsSafeToTrash(h, p) {
+			t.Errorf("IsSafeToTrash(%q, %q) = false, want true", h, p)
 		}
 	}
 }

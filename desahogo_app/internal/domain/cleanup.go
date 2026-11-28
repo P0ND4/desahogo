@@ -3,6 +3,8 @@ package domain
 import (
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // CleanupTarget is a location whose direct children are regenerable and can
@@ -41,17 +43,25 @@ var protectedHomeFolders = []string{
 // protectedHomeTrees are subtrees where nothing may be trashed.
 var protectedHomeTrees = []string{".Trash", "Library/Keychains"}
 
+// foldPath maps a path to the form APFS compares names in by default:
+// Unicode NFC and case-insensitive. Comparisons against protected locations
+// must use it, or "library" would slip past a check for "Library".
+func foldPath(p string) string {
+	return strings.ToLower(norm.NFC.String(p))
+}
+
 // IsSafeToTrash reports whether a user-chosen path may be moved to the Trash.
 // Allowed: anything inside the user home except protected folders and trees,
-// and application bundles placed directly in /Applications.
+// and application bundles placed directly in /Applications. Names compare
+// case- and normalization-insensitively, as APFS does by default.
 func IsSafeToTrash(home, path string) bool {
 	if path == "" || !filepath.IsAbs(path) {
 		return false
 	}
-	p := filepath.Clean(path)
-	h := filepath.Clean(home)
+	p := foldPath(filepath.Clean(path))
+	h := foldPath(filepath.Clean(home))
 
-	if filepath.Dir(p) == "/Applications" && strings.HasSuffix(p, ".app") {
+	if filepath.Dir(p) == "/applications" && strings.HasSuffix(p, ".app") && filepath.Base(p) != ".app" {
 		return true
 	}
 	if !strings.HasPrefix(p, h+"/") {
@@ -59,12 +69,13 @@ func IsSafeToTrash(home, path string) bool {
 	}
 	rel := p[len(h)+1:]
 	for _, f := range protectedHomeFolders {
-		if rel == f {
+		if rel == foldPath(f) {
 			return false
 		}
 	}
 	for _, tree := range protectedHomeTrees {
-		if rel == tree || strings.HasPrefix(rel, tree+"/") {
+		t := foldPath(tree)
+		if rel == t || strings.HasPrefix(rel, t+"/") {
 			return false
 		}
 	}
