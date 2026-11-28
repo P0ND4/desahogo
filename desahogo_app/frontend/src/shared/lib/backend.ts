@@ -17,7 +17,7 @@ import {
 import {demoCompare, demoHistory} from './demoHistory'
 import {demoAutoCleanRun, demoAutoCleanSettings, demoAutoCleanStatus} from './demoAutoClean'
 import {demoMoveProgress, demoMoveResult, demoVolumes} from './demoMove'
-import {domain} from '../../../wailsjs/go/models'
+import {settings} from '../../../wailsjs/go/models'
 
 export interface Backend {
   getOverview(): Promise<Overview>
@@ -123,7 +123,7 @@ const wailsBackend: Backend = {
   onMoveError: cb => EventsOn('move:error', cb),
   onMoveCancelled: cb => EventsOn('move:cancelled', cb),
   getSettings: () => App.GetSettings() as Promise<Settings>,
-  saveSettings: s => App.SaveSettings(domain.Settings.createFrom(s)) as Promise<Settings>,
+  saveSettings: s => App.SaveSettings(settings.Settings.createFrom(s)) as Promise<Settings>,
   testAlert: () => App.TestAlert(),
   openNotificationSettings: () => App.OpenNotificationSettings(),
   getAutoCleanStatus: () => App.GetAutoCleanStatus() as Promise<AutoCleanStatus>,
