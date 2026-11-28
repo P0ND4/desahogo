@@ -7,6 +7,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-28
+
+Redesigned scan and quick clean screens.
+
 ### Changed
 
 - Redesigned scan screen: real progress percentage against the used disk space, categories that grow live
@@ -63,6 +67,7 @@ First public release.
 - Universal DMG (Apple Silicon and Intel), ad-hoc signed, and Homebrew cask:
   `brew install --cask p0nd4/tap/desahogo`.
 
-[Unreleased]: https://github.com/P0ND4/desahogo/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/P0ND4/desahogo/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/P0ND4/desahogo/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/P0ND4/desahogo/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/P0ND4/desahogo/releases/tag/v0.1.0
