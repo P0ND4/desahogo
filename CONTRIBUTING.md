@@ -159,7 +159,7 @@ main.go ────────────┘
 - `interfaces/desktop` only translates between the UI and use cases. It holds no business logic.
 - On the frontend, **presentational components** (`components/`) receive data and callbacks through props
   and never call the backend. **Containers and hooks** own state and backend calls. All backend access
-  goes through `src/lib/backend.ts`.
+  goes through `src/lib/backend.ts`. Components may read the language with `useI18n()`.
 
 If you add a method to the Wails-bound `App`, regenerate the bindings:
 
@@ -196,8 +196,20 @@ Add it to `internal/domain/category.go` with a name, a description, a color that
 `Reclaimable` flag. Then update `TestEveryCategoryHasMetadata` and the demo data in
 `frontend/src/lib/demo.ts`.
 
+### Add a language
+
+1. Copy `desahogo_app/frontend/src/i18n/messages/en.ts` to `<code>.ts` (for example `pt.ts`), type it as
+   `Messages` and translate every value. Keep the `{placeholders}` untouched.
+2. Register it in `SUPPORTED_LANGUAGES` in `src/i18n/i18n.ts` with its native name (`Português`).
+3. Add the native menu labels to `menuTranslations` in `internal/interfaces/desktop/menu.go`.
+4. Run `npm test`: the catalog test fails if any key is missing, extra or empty.
+
+TypeScript also refuses to compile a catalog with missing keys, so you cannot ship a half-translated language.
+
 ### UI changes
 
+- Never hard-code user-facing text: add it to `src/i18n/messages/en.ts` and every other catalog, then use
+  `t('key')` from `useI18n()`. Format numbers with the `locale` from the same hook.
 - Use the theme tokens in `src/styles/index.css` (`bg`, `surface`, `surface-2`, `text`, `muted`, `blue`,
   `purple`, `pink`) and the `gradient-*` helpers instead of new hard-coded colors.
 - Put new pieces at the right atomic level, and keep them presentational.

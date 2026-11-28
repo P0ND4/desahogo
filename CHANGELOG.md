@@ -9,12 +9,21 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Spanish translation. The app follows the macOS language and has a language selector in the top bar.
+  A new language is one translation file plus a one-line registration.
+- Native full screen: the green window button and Window → Toggle Full Screen (⌃⌘F) now work.
+- Double-click the top bar to zoom the window, as in other Mac apps.
+- Window menu with Minimize, Zoom and Full Screen, translated to the app language.
 - Contributing guide (`CONTRIBUTING.md`) and a pull request template with the safety checklist.
 - This changelog. Release notes on GitHub are now taken from it.
 - Private vulnerability reporting through GitHub Security Advisories.
 
 ### Changed
 
+- Redesigned results screen: storage bar to scale with other volumes and free space, potentially
+  reclaimable space with quick actions, category icons with share of the scan, ranked items with their
+  share of the list, and a layout that uses the extra space of large windows.
+- Numbers and sizes are formatted for the selected language (for example `20,4 GB` in Spanish).
 - CI fails when Go code is not formatted with `gofmt`.
 - `main` is protected: changes land through pull requests that pass CI and are approved by the maintainer.
 

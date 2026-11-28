@@ -43,10 +43,16 @@ simulators, `node_modules`, app caches, logs… Desahogo walks **every file on y
 - **Fast and light**: concurrent Go scanner, symlink-safe, counts hardlinks once and uses real on-disk
   (allocated) sizes. The app is about 7 MB.
 - **Private**: no network access, no telemetry, no account.
+- **Speaks your language**: English and Spanish, picked automatically from macOS and switchable at any
+  time. [Add yours](CONTRIBUTING.md#add-a-language).
+- **Made for any screen**: native full screen (green button or ⌃⌘F), double-click the top bar to zoom, and a
+  layout that grows with the window.
 
 <div align="center">
 <img src="desahogo_docs/screenshots/clean.png" alt="Quick clean dialog" width="440"/>
 <img src="desahogo_docs/screenshots/scanning.png" alt="Scan in progress" width="440"/>
+<br/>
+<img src="desahogo_docs/screenshots/done-es.png" alt="Desahogo en español" width="880"/>
 </div>
 
 ## Install
