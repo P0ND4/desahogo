@@ -87,3 +87,72 @@ func TestRunStopsAtTheDeadline(t *testing.T) {
 		t.Fatal("the process was not killed at the deadline")
 	}
 }
+
+// hijackDir holds fake executables named like macOS system tools, placed first
+// on the search path the way a user-writable Homebrew folder is.
+func hijackDir(t *testing.T, names ...string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for _, n := range names {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte("#!/bin/sh\necho hijacked\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func TestSystemToolsResolveToFixedAbsolutePaths(t *testing.T) {
+	want := map[string]string{
+		"osascript": "/usr/bin/osascript",
+		"tmutil":    "/usr/bin/tmutil",
+		"xcrun":     "/usr/bin/xcrun",
+		"plutil":    "/usr/bin/plutil",
+		"mdls":      "/usr/bin/mdls",
+		"open":      "/usr/bin/open",
+		"sips":      "/usr/bin/sips",
+		"ps":        "/bin/ps",
+	}
+	names := make([]string, 0, len(want))
+	for n := range want {
+		names = append(names, n)
+	}
+	r := Runner{Dirs: append([]string{hijackDir(t, names...)}, SearchPath("/Users/you")...)}
+	for n, abs := range want {
+		got, err := r.LookPath(n)
+		if err != nil || got != abs {
+			t.Errorf("LookPath(%q) = %q, %v; want %q", n, got, err, abs)
+		}
+	}
+	// With no search path at all, system tools still resolve to their fixed location.
+	if got, err := (Runner{}).LookPath("tmutil"); err != nil || got != "/usr/bin/tmutil" {
+		t.Errorf("LookPath(tmutil) without Dirs = %q, %v", got, err)
+	}
+}
+
+func TestDomainCommandsForSystemToolsCannotBeHijacked(t *testing.T) {
+	snap, err := domain.DeleteSnapshotCommand("2026-11-20-101010")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sims, ok := domain.ActionCommand(domain.RecSimulators)
+	if !ok {
+		t.Fatal("no simulators command")
+	}
+	r := Runner{Dirs: []string{hijackDir(t, "tmutil", "xcrun"), "/usr/bin"}}
+	for _, c := range []domain.Command{snap, sims} {
+		got, err := r.LookPath(c.Name)
+		if err != nil || !filepath.IsAbs(got) || filepath.Dir(got) != "/usr/bin" {
+			t.Errorf("%s resolved to %q, %v", c.Display(), got, err)
+		}
+	}
+}
+
+func TestThirdPartyToolsStillUseTheSearchPath(t *testing.T) {
+	dir := hijackDir(t, "docker", "brew")
+	r := Runner{Dirs: []string{dir}}
+	for _, n := range []string{"docker", "brew"} {
+		if got, err := r.LookPath(n); err != nil || got != filepath.Join(dir, n) {
+			t.Errorf("LookPath(%q) = %q, %v", n, got, err)
+		}
+	}
+}

@@ -3,8 +3,8 @@
 package macos
 
 import (
+	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"syscall"
 )
@@ -54,10 +54,10 @@ func (p Permissions) HasFullDiskAccess() bool {
 
 // OpenFullDiskAccessSettings opens System Settings on the Full Disk Access pane.
 func (Permissions) OpenFullDiskAccessSettings() error {
-	return exec.Command("open", "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles").Run()
+	return systemCommand(context.Background(), "open", "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles").Run()
 }
 
 // RevealInFinder selects a path in a Finder window.
 func RevealInFinder(path string) error {
-	return exec.Command("open", "-R", path).Run()
+	return systemCommand(context.Background(), "open", "-R", path).Run()
 }

@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"regexp"
 	"strings"
 )
@@ -33,7 +32,7 @@ func (AdminRunner) RunScriptAsAdmin(ctx context.Context, script string) error {
 	if err != nil {
 		return err
 	}
-	out, err := exec.CommandContext(ctx, "/usr/bin/osascript", "-e", as).CombinedOutput()
+	out, err := systemCommand(ctx, "osascript", "-e", as).CombinedOutput()
 	if err != nil {
 		msg := strings.TrimSpace(string(out))
 		if msg == "" {

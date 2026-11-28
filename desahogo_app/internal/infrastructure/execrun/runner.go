@@ -29,6 +29,20 @@ func SearchPath(home string) []string {
 	}
 }
 
+// SystemTools maps macOS system tools to their fixed, SIP-protected location.
+// They are never looked up on the search path, whose user-writable folders
+// (Homebrew) come first and could shadow them.
+var SystemTools = map[string]string{
+	"osascript": "/usr/bin/osascript",
+	"tmutil":    "/usr/bin/tmutil",
+	"xcrun":     "/usr/bin/xcrun",
+	"plutil":    "/usr/bin/plutil",
+	"mdls":      "/usr/bin/mdls",
+	"open":      "/usr/bin/open",
+	"sips":      "/usr/bin/sips",
+	"ps":        "/bin/ps",
+}
+
 // Runner implements application.CommandRunner.
 type Runner struct {
 	// Dirs is the only search path, also exported as PATH to the child.
@@ -37,18 +51,30 @@ type Runner struct {
 
 var _ application.CommandRunner = Runner{}
 
-// LookPath finds an executable by bare name in Dirs.
+// LookPath finds an executable by bare name: system tools at their fixed
+// location, anything else (docker, brew) in Dirs.
 func (r Runner) LookPath(name string) (string, error) {
 	if name == "" || strings.ContainsRune(name, '/') {
 		return "", fmt.Errorf("invalid command name %q", name)
 	}
+	if p, ok := SystemTools[name]; ok {
+		if isExecutable(p) {
+			return p, nil
+		}
+		return "", fmt.Errorf("%s: %w", name, exec.ErrNotFound)
+	}
 	for _, d := range r.Dirs {
 		p := filepath.Join(d, name)
-		if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0 {
+		if isExecutable(p) {
 			return p, nil
 		}
 	}
 	return "", fmt.Errorf("%s: %w", name, exec.ErrNotFound)
+}
+
+func isExecutable(p string) bool {
+	info, err := os.Stat(p)
+	return err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0
 }
 
 // Run executes cmd with its argument array. The whole process group is killed
