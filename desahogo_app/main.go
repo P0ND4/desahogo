@@ -45,15 +45,17 @@ func main() {
 	// Large old files never look inside ~/Library or the Trash.
 	homeWalker := fswalk.New(runtime.NumCPU()*2, append(append([]string{}, fswalk.DefaultSkips...),
 		filepath.Join(home, "Library"), filepath.Join(home, ".Trash")))
+	runner := execrun.Runner{Dirs: execrun.SearchPath(home)}
 	recommendations := application.NewRecommendationsService(application.RecommendationsDeps{
 		Home:       home,
-		Runner:     execrun.Runner{Dirs: execrun.SearchPath(home)},
+		Runner:     runner,
 		Admin:      macos.AdminRunner{},
 		FS:         macos.LocalFS{},
 		Meter:      meter,
 		LargeFiles: homeWalker,
 		Purgeable:  macos.Purgeable{},
 		Bin:        bin,
+		Processes:  appinfo.Processes{Runner: runner},
 		Now:        time.Now,
 	})
 	duplicates := application.NewDuplicatesService(application.DuplicatesDeps{
@@ -67,7 +69,6 @@ func main() {
 	})
 	classifier := domain.NewClassifier(home)
 	spaceMap := application.NewSpaceMapService(classifier, spaceMapChildren)
-	runner := execrun.Runner{Dirs: execrun.SearchPath(home)}
 	uninstaller := application.NewUninstallerService(application.UninstallerDeps{
 		Home: home,
 		Roots: []application.AppRoot{
