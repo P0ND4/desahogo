@@ -317,6 +317,42 @@ export namespace application {
 		    return a;
 		}
 	}
+	export class HistoryOverview {
+	    snapshots: domain.SnapshotSummary[];
+	    samples: domain.FreeSample[];
+	    defaultFromId: string;
+	    home: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new HistoryOverview(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.snapshots = this.convertValues(source["snapshots"], domain.SnapshotSummary);
+	        this.samples = this.convertValues(source["samples"], domain.FreeSample);
+	        this.defaultFromId = source["defaultFromId"];
+	        this.home = source["home"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	
 	export class RecommendationItem {
 	    path: string;
@@ -644,6 +680,168 @@ export namespace domain {
 	        this.color = source["color"];
 	        this.reclaimable = source["reclaimable"];
 	    }
+	}
+	export class CategoryDelta {
+	    category: string;
+	    color: string;
+	    before: number;
+	    after: number;
+	    delta: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new CategoryDelta(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.category = source["category"];
+	        this.color = source["color"];
+	        this.before = source["before"];
+	        this.after = source["after"];
+	        this.delta = source["delta"];
+	    }
+	}
+	export class FolderDelta {
+	    path: string;
+	    display: string;
+	    before: number;
+	    after: number;
+	    delta: number;
+	    status: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new FolderDelta(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.display = source["display"];
+	        this.before = source["before"];
+	        this.after = source["after"];
+	        this.delta = source["delta"];
+	        this.status = source["status"];
+	    }
+	}
+	export class FreeSample {
+	    // Go type: time
+	    at: any;
+	    free: number;
+	    total: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new FreeSample(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.at = this.convertValues(source["at"], null);
+	        this.free = source["free"];
+	        this.total = source["total"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class SnapshotSummary {
+	    id: string;
+	    // Go type: time
+	    takenAt: any;
+	    diskTotal: number;
+	    diskFree: number;
+	    scannedBytes: number;
+	    scannedFiles: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SnapshotSummary(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.takenAt = this.convertValues(source["takenAt"], null);
+	        this.diskTotal = source["diskTotal"];
+	        this.diskFree = source["diskFree"];
+	        this.scannedBytes = source["scannedBytes"];
+	        this.scannedFiles = source["scannedFiles"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class GrowthReport {
+	    from: SnapshotSummary;
+	    to: SnapshotSummary;
+	    days: number;
+	    freeDelta: number;
+	    scannedDelta: number;
+	    categories: CategoryDelta[];
+	    grew: FolderDelta[];
+	    shrank: FolderDelta[];
+	
+	    static createFrom(source: any = {}) {
+	        return new GrowthReport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.from = this.convertValues(source["from"], SnapshotSummary);
+	        this.to = this.convertValues(source["to"], SnapshotSummary);
+	        this.days = source["days"];
+	        this.freeDelta = source["freeDelta"];
+	        this.scannedDelta = source["scannedDelta"];
+	        this.categories = this.convertValues(source["categories"], CategoryDelta);
+	        this.grew = this.convertValues(source["grew"], FolderDelta);
+	        this.shrank = this.convertValues(source["shrank"], FolderDelta);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class Settings {
 	    thresholdGB: number;
