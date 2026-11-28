@@ -18,6 +18,7 @@ import (
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/appinfo"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/autocleanlog"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/execrun"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/filecopy"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/filehash"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/fswalk"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/historyfile"
@@ -92,6 +93,13 @@ func main() {
 		Home:     home,
 		Now:      time.Now,
 	})
+	move := application.NewMoveService(application.MoveDeps{
+		Home:      home,
+		FS:        macos.LocalFS{},
+		Inspector: macos.Volumes{Runner: runner},
+		Copier:    filecopy.Copier{Hasher: filehash.Hasher{}},
+		Bin:       bin,
+	})
 	clean := application.NewQuickCleanService(home, bin, meter)
 	notifier := macos.Notifier{Runner: runner}
 	guard := &application.ActivityGuard{}
@@ -132,6 +140,7 @@ func main() {
 		Recommendations:  recommendations,
 		Duplicates:       duplicates,
 		Uninstaller:      uninstaller,
+		Move:             move,
 		Disk:             macos.DiskStats{},
 		Permissions:      macos.Permissions{Home: home},
 		Reveal:           macos.RevealInFinder,
