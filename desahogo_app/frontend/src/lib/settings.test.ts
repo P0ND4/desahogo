@@ -44,7 +44,8 @@ describe('withSetting', () => {
 
 describe('DEFAULT_SETTINGS', () => {
   it('matches the backend defaults', () => {
-    expect(DEFAULT_SETTINGS).toEqual({thresholdGB: 10, alertsEnabled: true, showInMenuBar: true, keepInMenuBar: false,
+    expect(DEFAULT_SETTINGS).toEqual({thresholdGB: 10, alertsEnabled: true, showInMenuBar: true, keepInMenuBar: true,
+      openAtLogin: false,
       autoClean: {enabled: false, frequency: 'weekly', weekday: 0, day: 1, hour: 10, minute: 0,
         sources: ['user_caches', 'user_logs', 'xcode_derived', 'simulator_cache']}})
   })
