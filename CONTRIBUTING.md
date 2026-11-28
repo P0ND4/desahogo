@@ -9,6 +9,7 @@ first build to a merged pull request.
 - [Project structure](#project-structure)
 - [Architecture rules](#architecture-rules)
 - [Common changes](#common-changes)
+- [Command-line conventions](#command-line-conventions)
 - [Testing](#testing)
 - [Code style](#code-style)
 - [Commit messages](#commit-messages)
@@ -102,9 +103,20 @@ npm run dev
 ```
 
 Open `http://localhost:5173/?demo=done`. Available scenes: `idle`, `scanning`, `done`, `clean`, `cleaned`.
-Add `&section=recommendations|spaceMap|duplicates|uninstaller|settings` to open a tool. Extra demo
-parameters: `&expand=<id>` and `&confirm=<id>` (recommendations), `&dup=scanning|empty|confirm`
-(duplicates), `&apps=loading|empty|detail|confirm` (uninstaller), `&path=<folder>` (space map).
+Add `&section=recommendations|spaceMap|history|duplicates|uninstaller|settings` to open a section. Extra
+demo parameters:
+
+| Parameter | Section | Effect |
+| --- | --- | --- |
+| `&expand=<id>` | Recommendations | Expands a card, for example `forgotten_projects` or `simulator_runtimes` |
+| `&confirm=<id>` | Recommendations | Opens the confirmation of a card |
+| `&dup=scanning\|empty\|confirm` | Duplicates | Progress, no results, or the Trash confirmation |
+| `&apps=loading\|empty\|detail\|confirm` | Uninstaller | Loading, empty, an app's leftovers, or the confirmation |
+| `&path=<folder>` | Space map | Opens that folder first |
+| `&history=empty` | History | Keeps a single scan, so there is nothing to compare yet |
+| `&move=choose\|moving\|done\|none` | Overview | Opens the move to an external drive dialog for the largest movable file (`none`: no drive connected) |
+
+The Settings section always shows the automatic cleanup card with demo runs (`src/lib/demoAutoClean.ts`).
 The demo data lives in `src/lib/demo.ts`. Never put real paths or personal data there.
 
 ### Build and package
@@ -116,26 +128,55 @@ cd ..
 scripts/make-dmg.sh v0.0.0-local          # dist/Desahogo.dmg
 ```
 
+### Run the command-line tool
+
+The CLI only needs Go and the Xcode Command Line Tools (no Node, Wails or frontend build):
+
+```bash
+cd desahogo_app
+go run ./cmd/desahogo help                # or: go build -o desahogo ./cmd/desahogo
+cd ..
+scripts/make-cli.sh v0.0.0-local          # dist/desahogo-cli-0.0.0-local-macos-universal.tar.gz
+```
+
 ## Project structure
 
 ```
 desahogo/
 ├── desahogo_app/                     Wails desktop app (Go module)
-│   ├── main.go                       composition root: wires adapters into use cases
+│   ├── main.go                       composition root of the app: wires adapters into use cases
+│   ├── cmd/desahogo/                 composition root of the command-line tool
 │   ├── internal/
 │   │   ├── domain/                   pure business rules, no I/O
 │   │   │   ├── category.go           category catalog (name, color, reclaimable)
 │   │   │   ├── classifier.go         path → category + aggregation group
 │   │   │   ├── breakdown.go          totals and top items per category
-│   │   │   └── cleanup.go            quick clean targets and IsSafeToTrash guard
+│   │   │   ├── cleanup.go            quick clean targets and IsSafeToTrash guard
+│   │   │   ├── recommendation.go     recommendation catalog, kinds and allowlisted commands
+│   │   │   ├── recommendation_dev.go forgotten projects and developer tool rules
+│   │   │   ├── history.go            scan snapshots, growth comparison, free space samples
+│   │   │   ├── autoclean.go          schedule and the allowlist of automatic cleanup sources
+│   │   │   └── volume.go             external drive eligibility and file system warnings
 │   │   ├── application/              use cases and ports (interfaces)
-│   │   │   ├── ports.go              Walker, SizeMeter, TrashBin, DiskStats, Permissions
-│   │   │   ├── scan.go               ScanService
-│   │   │   └── clean.go              QuickCleanService
+│   │   │   ├── ports.go              Walker, SizeMeter, TrashBin, DiskStats, Permissions, …
+│   │   │   ├── scan.go, clean.go     ScanService, QuickCleanService
+│   │   │   ├── recommendations*.go   RecommendationsService and its detectors
+│   │   │   ├── history.go            HistoryService
+│   │   │   ├── autoclean.go          AutoCleanService
+│   │   │   └── move.go               MoveService (verified move to an external drive)
 │   │   ├── infrastructure/
 │   │   │   ├── fswalk/               concurrent walker and size meter
-│   │   │   └── macos/                Trash (NSFileManager via cgo), statfs, Full Disk Access
-│   │   └── interfaces/desktop/       Wails-bound App: methods and scan events for the UI
+│   │   │   ├── filehash/             hashing for duplicates
+│   │   │   ├── filecopy/             streaming copy with SHA-256 verification
+│   │   │   ├── execrun/              allowlisted command runner (no shell)
+│   │   │   ├── appinfo/              app bundle metadata
+│   │   │   ├── settingsfile/         private JSON settings store
+│   │   │   ├── historyfile/          private snapshot and sample store
+│   │   │   ├── autocleanlog/         private automatic cleanup run log
+│   │   │   └── macos/                Trash (NSFileManager via cgo), statfs, volumes, Full Disk Access
+│   │   └── interfaces/
+│   │       ├── desktop/              Wails-bound App: methods and events for the UI
+│   │       └── cli/                  desahogo commands: parsing, output and exit codes
 │   ├── frontend/                     React + TypeScript + Tailwind v4
 │   │   ├── src/components/           atoms → molecules → organisms → templates
 │   │   ├── src/containers/           wire hooks to presentational components
@@ -144,8 +185,8 @@ desahogo/
 │   │   └── wailsjs/                  generated bindings (do not edit by hand)
 │   └── build/                        app icon and macOS bundle config
 ├── desahogo_docs/                    icon and README screenshots
-├── packaging/homebrew/               cask template
-├── scripts/                          make-dmg.sh, update-cask.sh
+├── packaging/homebrew/               cask and desahogo-cli formula templates
+├── scripts/                          make-dmg.sh, make-cli.sh, update-cask.sh, changelog-section.sh
 └── .github/                          CI, release, CODEOWNERS, PR template
 ```
 
@@ -155,15 +196,18 @@ Desahogo follows a clean (hexagonal) architecture. Dependencies point inward onl
 
 ```
 interfaces/desktop ─┐
+interfaces/cli ─────┤
 infrastructure ─────┼──▶ application ──▶ domain
-main.go ────────────┘
+main.go ────────────┤
+cmd/desahogo ───────┘
 ```
 
 - `domain` imports nothing from the project and does no I/O. Every rule here is unit tested.
 - `application` depends on `domain` and on the ports in `ports.go`, never on `infrastructure` or Wails.
 - `infrastructure` implements the ports. macOS-specific code goes in `infrastructure/macos` behind a
   `//go:build darwin` tag.
-- `interfaces/desktop` only translates between the UI and use cases. It holds no business logic.
+- `interfaces/desktop` and `interfaces/cli` only translate between the UI or the terminal and use cases.
+  They hold no business logic: the app and the CLI share the same use cases.
 - On the frontend, **presentational components** (`components/`) receive data and callbacks through props
   and never call the backend. **Containers and hooks** own state and backend calls. All backend access
   goes through `src/lib/backend.ts`. Components may read the language with `useI18n()`.
@@ -197,6 +241,29 @@ Pick the group so that the user sees something meaningful: an `.app`, a cache fo
 3. Quick clean moves the **children** of the target to the Trash and keeps the folder itself. Make sure
    that is correct for your location.
 
+### Add a developer detector
+
+1. Add the `RecommendationID` and its kind (`trash` or `command`) to `internal/domain/recommendation.go`.
+   Command recommendations must build their command from the fixed list there (or in
+   `recommendation_dev.go` for per-item commands, validating every argument), and are always permanent.
+2. Write a failing test in `internal/application/recommendations_devtools_test.go` (or
+   `recommendations_projects_test.go`) with the fakes from `recommendations_fakes_test.go`: no real home
+   folder, no real commands.
+3. Implement the detector in `internal/application/recommendations_devtools.go` and register it in
+   `detectors()` in `recommendations.go`. Items the user may want to keep (emulators, models, the newest
+   simulator runtime) start deselected.
+4. Add the title, description and notes to every i18n catalog, and a demo card to `frontend/src/lib/demo.ts`.
+
+### Add an automatic cleanup source
+
+The automatic cleanup runs without the user watching, so it has the strictest rule: **only Trash-type
+sources from the allowlist in `internal/domain/autoclean.go`, never anything permanent.** A source must be
+a quick clean target or a `trash` recommendation whose contents rebuild themselves or that the user
+explicitly selected. Command recommendations (Docker, Homebrew, simulators, snapshots, Ollama, conda) and
+user content (old downloads, large old files, Xcode archives, emulators, models) never qualify, and
+`AutoCleanSourceByID` rejects any recommendation that is not of kind `trash`. Update
+`internal/domain/autoclean_test.go` with every change to the list.
+
 ### Add a new category
 
 Add it to `internal/domain/category.go` with a name, a description, a color that fits the palette and the
@@ -222,6 +289,20 @@ TypeScript also refuses to compile a catalog with missing keys, so you cannot sh
 - Put new pieces at the right atomic level, and keep them presentational.
 - Attach before/after screenshots to the PR (demo mode is perfect for this).
 - If you change the README screenshots, capture them from demo mode, never from your own disk.
+
+## Command-line conventions
+
+The `desahogo` CLI (`internal/interfaces/cli`) follows these rules, and new commands must too:
+
+- **Dry run by default.** A command that changes anything only lists what it would do unless `--yes` is
+  passed, and `--yes` only ever moves items to the Trash. Permanent actions are never run from the CLI:
+  print their exact command and point to the app.
+- **Never prompts** and never uses the network, so it is safe in scripts.
+- **Exit codes:** `0` ok, `1` error, `2` usage error (unknown command or flag, bad value).
+- **Output:** human-readable text on stdout, progress and errors on stderr, `--json` for machine-readable
+  output.
+- **Help:** every command has `desahogo help <command>` with its options and examples. Update it, and the
+  READMEs, when you add or change a command or option.
 
 ## Testing
 

@@ -46,7 +46,10 @@ simulators, `node_modules`, app caches, logs… Desahogo walks **every file on y
 - **Fast and light**: concurrent Go scanner, symlink-safe, counts hardlinks once and uses real on-disk
   (allocated) sizes. The app is about 7 MB.
 - **Private**: no network access, no telemetry, no account.
-- **More tools**: recommendations, space map, duplicates, uninstaller and menu bar alerts. [See below](#tools).
+- **More tools**: recommendations (including forgotten projects and developer tools), space map, history,
+  duplicates, uninstaller, automatic cleanup, move to an external drive and menu bar alerts. [See below](#tools).
+- **Command line**: the `desahogo` command scans, cleans and recommends from the terminal.
+  [See below](#command-line).
 - **Speaks your language**: English and Spanish, picked automatically from macOS and switchable at any
   time. [Add yours](CONTRIBUTING.md#add-a-language).
 - **Made for any screen**: native full screen (green button or ⌃⌘F), double-click the top bar to zoom, and a
@@ -61,19 +64,22 @@ simulators, `node_modules`, app caches, logs… Desahogo walks **every file on y
 
 ## Tools
 
-Beyond the scan, Desahogo has a sidebar with six tools (⌘1–⌘6):
+Beyond the overview, Desahogo has a sidebar with six more sections (⌘1–⌘7):
 
 | Tool | What it does |
 | --- | --- |
-| **Recommendations** | Tells you *what to do* and does it with one click using each tool's official command: `docker system prune`, `brew cleanup`, `xcrun simctl delete unavailable`, old Xcode device support and archives, Downloads you haven't opened in 90 days and large files untouched for 6 months. Also lists local **Time Machine snapshots** and the purgeable space macOS hides from Finder. |
+| **Recommendations** | Tells you *what to do* and does it with one click using each tool's official command: `docker system prune`, `brew cleanup`, `xcrun simctl delete unavailable`, old Xcode device support and archives, Downloads you haven't opened in 90 days and large files untouched for 6 months. Also lists local **Time Machine snapshots** and the purgeable space macOS hides from Finder. See [what it detects for developers](#recommendations-for-developers). |
 | **Space map** | An interactive treemap of the whole disk. Click a folder to open it, follow the breadcrumbs back, reveal or trash any folder. |
+| **History** | Every scan saves a small summary, and free space is sampled over time. See a chart of your free space (7 days, 30 days, 90 days or all) and *what grew* between two scans, by folder and by category: "Docker +3.2 GB this week". |
 | **Duplicates** | Finds identical files by size, then by hash. Always keeps at least one copy, flags APFS clones (which free less space) and lets you choose which copies go to the Trash. |
 | **Uninstaller** | Removes an app together with its leftovers in `~/Library` (Application Support, Caches, Preferences, Containers…), matched exactly by bundle id or name. |
 | **Menu bar & alerts** | Free space always visible in the menu bar, quick actions, and a notification when you drop below your threshold (10 GB by default). |
-| **Settings** | Alert threshold, menu bar options, keep running when the window is closed, language. |
+| **Automatic cleanup** | In Settings, pick which safe sources to clean daily, weekly or monthly: app caches, logs, Xcode DerivedData, simulator, npm and Gradle caches, package caches, Slack/Discord/Spotify caches, device support files and forgotten project dependencies. Everything goes to the **Trash**, it never runs permanent actions, and a notification tells you how much it freed ("Desahogo freed 3.2 GB"). |
+| **Move to external drive** | For large files you want to keep (videos, ISOs, iPhone backups): pick a connected drive from the Overview or the Space map. Every file is copied, read back and checked with SHA-256; the original goes to the Trash only after its copy is verified. |
+| **Settings** | Alert threshold, menu bar options, keep running when the window is closed, language and automatic cleanup. |
 
 **Safety first:** file removals always go to the Trash. Actions that delete permanently (Docker, Homebrew,
-simulators, snapshots) are labeled *Permanent*, show the exact command that will run and need an explicit
+simulators, snapshots, Ollama models) are labeled *Permanent*, show the exact command that will run and need an explicit
 confirmation. Commands come from a fixed allowlist; the interface only sends an ID.
 
 <div align="center">
@@ -82,7 +88,28 @@ confirmation. Commands come from a fixed allowlist; the interface only sends an 
 <br/>
 <img src="desahogo_docs/screenshots/duplicates.png" alt="Duplicates" width="440"/>
 <img src="desahogo_docs/screenshots/uninstaller.png" alt="Uninstaller" width="440"/>
+<br/>
+<img src="desahogo_docs/screenshots/history.png" alt="History" width="440"/>
+<img src="desahogo_docs/screenshots/move.png" alt="Move to an external drive" width="440"/>
+<br/>
+<img src="desahogo_docs/screenshots/settings.png" alt="Settings with automatic cleanup" width="440"/>
 </div>
+
+### Recommendations for developers
+
+Recommendations also look for the space developer tools leave behind:
+
+| Recommendation | What it finds | How it cleans |
+| --- | --- | --- |
+| **Forgotten projects** | `node_modules`, `.venv`, `target` (Rust), `bin`/`obj` (.NET), `build`, `Pods` and `.gradle` inside projects you have not touched in more than 90 days | Trash; `npm install`, `dotnet build` and friends rebuild them |
+| **iOS simulator runtimes** | Simulator versions Xcode downloaded (5–8 GB each); the newest of each platform starts unselected | `xcrun simctl runtime delete` (permanent) |
+| **Android** | Emulators (unselected by default: they hold your apps and data) and SDK system images | Trash |
+| **AI models** | Ollama and LM Studio models | `ollama rm` (permanent) or Trash for LM Studio |
+| **Package caches** | pip, Cargo, NuGet and CocoaPods downloads | Trash |
+| **conda** | Package cache | `conda clean --all` (permanent) |
+| **App caches** | Slack, Discord and Spotify caches, skipped while the app is open | Trash |
+
+Expand any card to see each item and pick which ones to clean.
 
 ## What quick clean does
 
@@ -104,6 +131,31 @@ documents, photos, projects, `node_modules` or installed apps.
 Items that are in use or protected by macOS are skipped, and the app shows which ones. **Important:** the
 space is actually freed when you empty the Trash. Desahogo offers to do it at the end, with a separate
 confirmation.
+
+## Command line
+
+The `desahogo` command reuses the same Go core as the app:
+
+```bash
+brew install p0nd4/tap/desahogo-cli
+```
+
+```bash
+desahogo scan --top 10           # space by category and the 10 largest files
+desahogo free                    # free space of the startup disk
+desahogo clean --dry-run         # what quick clean would move (the default)
+desahogo clean --yes             # move it to the Trash
+desahogo recommend               # list recommendations and what each would free
+desahogo recommend apply old_downloads --yes   # apply a Trash recommendation
+desahogo dupes --min-size 50MB   # duplicate files in your home folder (read-only)
+desahogo help clean              # options and examples of a command
+```
+
+Every command is a dry run unless you pass `--yes`, and `--yes` only ever moves items to the **Trash**.
+Recommendations that run a command or delete permanently are never run from the terminal: their exact
+command is printed so you can run it from the app, where it can be confirmed. Add `--json` for
+machine-readable output. It never prompts and never uses the network. Exit codes: `0` ok, `1` error,
+`2` usage error.
 
 ## Install
 
@@ -162,12 +214,19 @@ Package a DMG (needs `brew install create-dmg`):
 scripts/make-dmg.sh v0.1.0                 # dist/Desahogo.dmg
 ```
 
+Build the command-line tool (Go and the Xcode Command Line Tools only, no Node or Wails):
+
+```bash
+cd desahogo_app && go build -o desahogo ./cmd/desahogo   # ./desahogo help
+scripts/make-cli.sh v0.1.0                 # dist/desahogo-cli-0.1.0-macos-universal.tar.gz (from the repo root)
+```
+
 Preview the UI in a browser with demo data (no Wails needed):
 
 ```bash
 cd desahogo_app/frontend && npm install && npm run dev
 # open http://localhost:5173/?demo=done   (scenes: idle, scanning, done, clean, cleaned)
-# add &section=recommendations|spaceMap|duplicates|uninstaller|settings to open a tool
+# add &section=recommendations|spaceMap|history|duplicates|uninstaller|settings to open a tool
 ```
 
 ## Tests
@@ -184,34 +243,40 @@ Clean / hexagonal architecture: the business rules have no I/O and are fully uni
 ```
 desahogo/
 ├── desahogo_app/                 Wails desktop app
-│   ├── main.go                   composition root
+│   ├── main.go                   composition root of the app
+│   ├── cmd/desahogo/             composition root of the command-line tool
 │   ├── internal/
-│   │   ├── domain/               categories, classifier, aggregation, cleanup rules (pure)
-│   │   ├── application/          use cases: Scan, QuickClean, Recommendations, Duplicates, Uninstaller, SpaceMap, Monitor + ports
+│   │   ├── domain/               categories, classifier, cleanup, recommendation, history and automatic cleanup rules (pure)
+│   │   ├── application/          use cases: Scan, QuickClean, Recommendations, Duplicates, Uninstaller, SpaceMap, History, AutoClean, Move, Monitor + ports
 │   │   ├── infrastructure/
 │   │   │   ├── fswalk/           concurrent file walker and size meter
 │   │   │   ├── filehash/         head/tail and full hashing for duplicates
+│   │   │   ├── filecopy/         streaming copy with SHA-256 verification for the move
 │   │   │   ├── execrun/          allowlisted command runner (no shell)
 │   │   │   ├── appinfo/          app bundle metadata (Info.plist, last used)
 │   │   │   ├── settingsfile/     private JSON settings store
-│   │   │   └── macos/            Trash, disk and purgeable space, Full Disk Access, window, menu bar, notifications
-│   │   └── interfaces/desktop/   Wails bindings, events and menus
+│   │   │   ├── historyfile/      private snapshot and free space history store
+│   │   │   ├── autocleanlog/     private automatic cleanup run log
+│   │   │   └── macos/            Trash, disk and purgeable space, volumes, Full Disk Access, window, menu bar, notifications
+│   │   └── interfaces/
+│   │       ├── desktop/          Wails bindings, events and menus
+│   │       └── cli/              desahogo commands, flags and output
 │   └── frontend/                 React + TypeScript + Tailwind (atomic design, i18n)
 ├── desahogo_docs/                icon and screenshots
-├── packaging/homebrew/           cask template
-├── scripts/                      make-dmg.sh, update-cask.sh, changelog-section.sh
+├── packaging/homebrew/           cask and CLI formula templates
+├── scripts/                      make-dmg.sh, make-cli.sh, update-cask.sh, changelog-section.sh
 └── .github/workflows/            CI and release
 ```
 
 ## Releasing
 
-Push a tag and GitHub Actions builds the universal DMG and publishes the release:
+Push a tag and GitHub Actions builds the universal DMG and the command-line tarball and publishes the release:
 
 ```bash
 git tag v0.1.0 && git push origin v0.1.0
 ```
 
-To update the Homebrew cask automatically, create the repository `<owner>/homebrew-tap` (with at least a
+To update the Homebrew cask and the `desahogo-cli` formula automatically, create the repository `<owner>/homebrew-tap` (with at least a
 README on `main`), add an SSH deploy key with write access to it, and store the private key as the
 `HOMEBREW_TAP_DEPLOY_KEY` secret of this repository.
 
