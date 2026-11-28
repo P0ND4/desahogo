@@ -3,6 +3,7 @@
 import * as App from '../../wailsjs/go/desktop/App'
 import {EventsOn, WindowToggleMaximise} from '../../wailsjs/runtime/runtime'
 import type {CleanPreview, CleanResult, Overview, ScanProgress, ScanResult} from './types'
+import {parseSection, type SectionId} from './navigation'
 import {demoCleanResult, demoOverview, demoPreview, demoProgress, demoResult, demoScanStartedAgoMs} from './demo'
 
 export interface Backend {
@@ -40,7 +41,7 @@ const wailsBackend: Backend = {
   onScanError: cb => EventsOn('scan:error', cb),
 }
 
-/** Demo scene selected with `?demo=idle|scanning|done|clean|cleaned` in a browser. */
+/** Demo scene selected with `?demo=idle|scanning|done|clean|cleaned` (plus optional `&section=<id>`) in a browser. */
 export type DemoScene = 'idle' | 'scanning' | 'done' | 'clean' | 'cleaned'
 
 function createDemoBackend(): Backend {
@@ -74,6 +75,11 @@ export const backend: Backend = inWails ? wailsBackend : createDemoBackend()
 export const demoScene: DemoScene | null = inWails
   ? null
   : ((new URLSearchParams(window.location.search).get('demo') as DemoScene | null) ?? 'idle')
+
+/** Section shown first: `?section=<id>` in a browser (demo screenshots), else the overview. */
+export const initialSection: SectionId = inWails
+  ? parseSection(null)
+  : parseSection(new URLSearchParams(window.location.search).get('section'))
 
 export const demoInitial = {
   result: demoScene === 'done' || demoScene === 'clean' || demoScene === 'cleaned' ? demoResult : null,

@@ -1,53 +1,35 @@
-import {useCallback, useEffect, useMemo, useState} from 'react'
-import {backend, demoScene, errorMessage} from '../lib/backend'
+import {useCallback, useMemo, useState} from 'react'
+import {backend, errorMessage} from '../lib/backend'
 import {formatBytes} from '../lib/format'
+import type {Overview} from '../lib/types'
 import {useI18n} from '../i18n/I18nProvider'
-import {useOverview} from '../hooks/useOverview'
-import {useScan} from '../hooks/useScan'
-import {useQuickClean} from '../hooks/useQuickClean'
-import {AppShell} from '../components/templates/AppShell'
-import {TopBar} from '../components/organisms/TopBar'
+import {useSharedScan} from '../hooks/ScanContext'
 import {IdleHero} from '../components/organisms/IdleHero'
 import {ScanningView} from '../components/organisms/ScanningView'
 import {StorageOverview} from '../components/organisms/StorageOverview'
 import {ReclaimCard} from '../components/organisms/ReclaimCard'
 import {CategoryList} from '../components/organisms/CategoryList'
 import {CategoryDetail} from '../components/organisms/CategoryDetail'
-import {QuickCleanDialog} from '../components/organisms/QuickCleanDialog'
-import {Toast, type ToastMessage} from '../components/organisms/Toast'
-import {PermissionBanner} from '../components/molecules/PermissionBanner'
+import type {ToastMessage} from '../components/organisms/Toast'
 import {categoryIcon} from '../components/atoms/Icon'
 
 const TAB_CATEGORY = 'category'
 const TAB_LARGEST = 'largest'
 
-export function DashboardContainer() {
+interface OverviewContainerProps {
+  overview: Overview | null
+  refreshOverview: () => Promise<void> | void
+  onQuickClean: () => void
+  notify: (kind: ToastMessage['kind'], text: string) => void
+  describeError: (raw: string | null) => string | null
+}
+
+/** Overview section: idle hero → scanning → results. */
+export function OverviewContainer({overview, refreshOverview, onQuickClean, notify, describeError}: OverviewContainerProps) {
   const {t, locale, categoryName, categoryDescription} = useI18n()
-  const {overview, refresh} = useOverview()
-  const scan = useScan()
-  const clean = useQuickClean(refresh)
+  const scan = useSharedScan()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [tab, setTab] = useState(TAB_CATEGORY)
-  const [toast, setToast] = useState<ToastMessage | null>(null)
-
-  useEffect(() => {
-    if (demoScene === 'clean') void clean.show()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  /** Maps backend errors to translated messages. */
-  const describeError = useCallback((raw: string | null) => {
-    if (!raw) return null
-    if (/protected/i.test(raw)) return t('errors.protected')
-    if (/already running/i.test(raw)) return t('errors.scanRunning')
-    return raw
-  }, [t])
-
-  const notify = useCallback((kind: ToastMessage['kind'], text: string) => {
-    const id = Date.now()
-    setToast({id, kind, text})
-    setTimeout(() => setToast(current => (current?.id === id ? null : current)), 3200)
-  }, [])
 
   const categories = scan.result?.report.categories ?? []
   const selected = useMemo(
@@ -72,12 +54,12 @@ export function DashboardContainer() {
     try {
       await backend.moveToTrash(path)
       scan.forgetItem(path)
-      void refresh()
+      void refreshOverview()
       notify('success', t('results.movedToast', {size: formatBytes(item?.bytes ?? 0, locale)}))
     } catch (e) {
       notify('error', describeError(errorMessage(e)) ?? t('errors.generic'))
     }
-  }, [categories, scan, refresh, notify, describeError, t, locale])
+  }, [categories, scan, refreshOverview, notify, describeError, t, locale])
 
   const home = overview?.home ?? ''
   const largest = scan.result?.report.largestFiles ?? []
@@ -87,25 +69,7 @@ export function DashboardContainer() {
   ]
 
   return (
-    <AppShell
-      header={
-        <TopBar canRescan={scan.status === 'done'} scanning={scan.status === 'scanning'}
-                onRescan={scan.start} onQuickClean={clean.show} onZoom={backend.toggleMaximise}/>
-      }
-      banner={overview && !overview.hasFullDiskAccess &&
-        <PermissionBanner onOpenSettings={() => void backend.openFullDiskAccessSettings()}/>}
-      overlay={
-        <>
-          {clean.open && (
-            <QuickCleanDialog phase={clean.phase} preview={clean.preview} selected={clean.selected}
-                              result={clean.result} home={home} error={describeError(clean.error)}
-                              onToggle={clean.toggle} onRun={clean.run} onEmptyTrash={clean.emptyTrash}
-                              onClose={clean.close}/>
-          )}
-          <Toast toast={toast}/>
-        </>
-      }
-    >
+    <>
       {scan.status === 'idle' && <IdleHero overview={overview} error={describeError(scan.error)} onScan={scan.start}/>}
       {scan.status === 'scanning' && (
         <ScanningView progress={scan.progress} startedAt={scan.startedAt} home={home} onCancel={scan.cancel}
@@ -113,7 +77,7 @@ export function DashboardContainer() {
                       categories={overview?.categories ?? []}/>
       )}
       {scan.status === 'done' && scan.result && (
-        <div className="flex-1 min-h-0 grid grid-rows-[auto_minmax(0,1fr)] gap-4 px-6 pb-6 pt-1">
+        <div className="flex-1 min-h-0 grid grid-rows-[auto_minmax(0,1fr)] gap-4 pl-1 pr-6 pb-6 pt-1">
           <div className="grid gap-4 grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px]">
             <StorageOverview
               categories={categories}
@@ -124,7 +88,7 @@ export function DashboardContainer() {
               unreadable={scan.result.errors}
               onSelect={select}
             />
-            <ReclaimCard bytes={reclaimableBytes} onQuickClean={clean.show}
+            <ReclaimCard bytes={reclaimableBytes} onQuickClean={onQuickClean}
                          onReview={() => reclaimable[0] && select(reclaimable[0].id)}/>
           </div>
           <div className="min-h-0 grid gap-4 grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[380px_minmax(0,1fr)]">
@@ -148,6 +112,6 @@ export function DashboardContainer() {
           </div>
         </div>
       )}
-    </AppShell>
+    </>
   )
 }
