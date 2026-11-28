@@ -55,6 +55,10 @@ type Deps struct {
 	Monitor *application.MonitorService
 	// SetHideOnClose makes closing the window hide the app instead of quitting. Optional.
 	SetHideOnClose func(hide bool)
+	// AutoClean runs the scheduled Trash-only cleanup. Optional.
+	AutoClean *application.AutoCleanService
+	// Guard keeps manual scans and cleanups apart from the automatic cleanup. Optional.
+	Guard *application.ActivityGuard
 	// ShowWindow and Quit default to the Wails runtime; tests replace them.
 	ShowWindow func()
 	Quit       func()
@@ -65,8 +69,9 @@ type App struct {
 	ctx  context.Context
 	deps Deps
 
-	mu     sync.Mutex
-	cancel context.CancelFunc
+	mu       sync.Mutex
+	cancel   context.CancelFunc
+	scanDone func()
 
 	dupMu     sync.Mutex
 	dupCancel context.CancelFunc
@@ -114,8 +119,13 @@ func (a *App) StartScan() error {
 		a.mu.Unlock()
 		return ErrScanRunning
 	}
+	end, err := a.deps.Guard.BeginManual()
+	if err != nil {
+		a.mu.Unlock()
+		return err
+	}
 	ctx, cancel := context.WithCancel(a.ctx)
-	a.cancel = cancel
+	a.cancel, a.scanDone = cancel, end
 	a.mu.Unlock()
 
 	go func() {
@@ -148,6 +158,10 @@ func (a *App) finishScan() {
 		a.cancel()
 		a.cancel = nil
 	}
+	if a.scanDone != nil {
+		a.scanDone()
+		a.scanDone = nil
+	}
 }
 
 // PreviewQuickClean measures what quick clean would move to the Trash.
@@ -157,6 +171,11 @@ func (a *App) PreviewQuickClean() (application.CleanPreview, error) {
 
 // RunQuickClean moves the selected targets' contents to the Trash.
 func (a *App) RunQuickClean(targetIDs []string) (application.CleanResult, error) {
+	end, err := a.deps.Guard.BeginManual()
+	if err != nil {
+		return application.CleanResult{}, err
+	}
+	defer end()
 	defer a.refreshStatus()
 	return a.deps.Clean.Run(a.ctx, targetIDs)
 }

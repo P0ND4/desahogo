@@ -22,6 +22,11 @@ func (a *App) GetRecommendations() (application.RecommendationsReport, error) {
 	if a.deps.Recommendations == nil {
 		return application.RecommendationsReport{}, ErrRecommendationsDisabled
 	}
+	end, err := a.deps.Guard.BeginManual()
+	if err != nil {
+		return application.RecommendationsReport{}, err
+	}
+	defer end()
 	return a.deps.Recommendations.Analyze(a.context())
 }
 
@@ -32,6 +37,11 @@ func (a *App) ApplyRecommendation(id string, paths []string) (application.Recomm
 	if a.deps.Recommendations == nil {
 		return application.RecommendationResult{}, ErrRecommendationsDisabled
 	}
+	end, err := a.deps.Guard.BeginManual()
+	if err != nil {
+		return application.RecommendationResult{}, err
+	}
+	defer end()
 	defer a.refreshStatus()
 	return a.deps.Recommendations.Apply(a.context(), id, paths)
 }
