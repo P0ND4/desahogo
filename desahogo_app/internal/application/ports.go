@@ -33,6 +33,13 @@ type TrashBin interface {
 	Empty() error
 }
 
+// LoginItem opens Desahogo hidden in the menu bar when the user logs in.
+type LoginItem interface {
+	// SetEnabled registers (refreshing the app's current location) or
+	// unregisters the login item; both are idempotent.
+	SetEnabled(enabled bool) error
+}
+
 // DiskStats reports the capacity of the volume holding a path.
 type DiskStats interface {
 	Usage(path string) (total, free int64, err error)
