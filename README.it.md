@@ -35,7 +35,7 @@ simulatori, `node_modules`, cache delle app, log… Desahogo esamina **ogni file
 ## Funzionalità
 
 - **Scansione dell’intero disco per categoria**: Applicazioni, Sistema, Dati delle app, Cache, Log, Sviluppo, Download,
-  Foto, Video, Audio, Documenti, Archivi e programmi di installazione, Backup dei dispositivi, Cestino e Altro.
+  Foto, Video, Audio, Documenti, Archivi e installer, Backup dei dispositivi, Cestino e Altro.
 - **Ciò che conta, raggruppato**: ogni `.app`, cartella di cache, `node_modules`, build di progetto Xcode o backup di iPhone
   appare come un unico elemento con la sua dimensione reale e il numero di file.
 - **File più grandi** dell’intero disco.
@@ -75,13 +75,13 @@ Oltre alla panoramica, Desahogo ha una barra laterale con altre sei sezioni (⌘
 | Strumento | Cosa fa |
 | --- | --- |
 | **Consigli** | Ti dice *cosa fare* e lo fa con un clic usando il comando ufficiale di ogni strumento: `docker system prune`, `brew cleanup`, `xcrun simctl delete unavailable`, vecchi file di supporto dei dispositivi e archivi di Xcode, Download che non apri da 90 giorni e file grandi non toccati da 6 mesi. Elenca anche le **istantanee locali di Time Machine** e lo spazio eliminabile che macOS nasconde nel Finder. Vedi [cosa rileva per gli sviluppatori](#consigli-per-gli-sviluppatori). |
-| **Mappa dello spazio** | Una treemap interattiva dell’intero disco. Fai clic su una cartella per aprirla, torna indietro con il percorso di navigazione, mostra o sposta nel Cestino qualsiasi cartella. |
+| **Mappa spazio** | Una treemap interattiva dell’intero disco. Fai clic su una cartella per aprirla, torna indietro con il percorso di navigazione, mostra o sposta nel Cestino qualsiasi cartella. |
 | **Cronologia** | Ogni scansione salva un piccolo riepilogo e lo spazio libero viene misurato nel tempo. Visualizza un grafico del tuo spazio libero (7 giorni, 30 giorni, 90 giorni o tutto) e *cosa è cresciuto* tra due scansioni, per cartella e per categoria: “Docker +3,2 GB questa settimana”. |
 | **Duplicati** | Trova i file identici per dimensione e poi per hash. Mantiene sempre almeno una copia, segnala i cloni APFS (che liberano meno spazio) e ti lascia scegliere quali copie spostare nel Cestino. |
 | **Disinstallazione** | Rimuove un’app insieme ai suoi residui in `~/Library` (Application Support, Caches, Preferences, Containers…), individuati esattamente per bundle id o per nome. |
 | **Barra dei menu e avvisi** | Spazio libero sempre visibile nella barra dei menu, azioni rapide e una notifica quando scendi sotto la tua soglia (10 GB per impostazione predefinita). |
 | **Pulizia automatica** | Nelle Impostazioni, scegli quali fonti sicure pulire ogni giorno, settimana o mese: cache delle app, log, DerivedData di Xcode, cache del simulatore, di npm e di Gradle, cache dei pacchetti, cache di Slack/Discord/Spotify, file di supporto dei dispositivi e dipendenze dei progetti dimenticati. Tutto finisce nel **Cestino**, non esegue mai azioni definitive e una notifica ti dice quanto ha liberato (“Desahogo ha liberato 3,2 GB”). |
-| **Sposta su disco esterno** | Per i file grandi che vuoi conservare (video, ISO, backup di iPhone): scegli un disco collegato dalla Panoramica o dalla Mappa dello spazio. Ogni file viene copiato, riletto e verificato con SHA-256; l’originale va nel Cestino solo dopo che la sua copia è stata verificata. |
+| **Sposta su un’unità esterna** | Per i file grandi che vuoi conservare (video, ISO, backup di iPhone): scegli un disco collegato dalla Panoramica o dalla Mappa spazio. Ogni file viene copiato, riletto e verificato con SHA-256; l’originale va nel Cestino solo dopo che la sua copia è stata verificata. |
 | **Impostazioni** | Soglia di avviso, opzioni della barra dei menu, restare attivo quando la finestra è chiusa, apertura al login, lingua e pulizia automatica. |
 
 **Prima di tutto la sicurezza:** le rimozioni di file finiscono sempre nel Cestino. Le azioni che eliminano definitivamente (Docker, Homebrew,
@@ -90,13 +90,13 @@ conferma esplicita. I comandi provengono da un elenco fisso di comandi consentit
 
 <div align="center">
 <img src="desahogo_docs/screenshots/recommendations.png" alt="Consigli" width="440"/>
-<img src="desahogo_docs/screenshots/map.png" alt="Mappa dello spazio" width="440"/>
+<img src="desahogo_docs/screenshots/map.png" alt="Mappa spazio" width="440"/>
 <br/>
 <img src="desahogo_docs/screenshots/duplicates.png" alt="Duplicati" width="440"/>
 <img src="desahogo_docs/screenshots/uninstaller.png" alt="Disinstallazione" width="440"/>
 <br/>
 <img src="desahogo_docs/screenshots/history.png" alt="Cronologia" width="440"/>
-<img src="desahogo_docs/screenshots/move.png" alt="Sposta su un disco esterno" width="440"/>
+<img src="desahogo_docs/screenshots/move.png" alt="Sposta su un’unità esterna" width="440"/>
 <br/>
 <img src="desahogo_docs/screenshots/settings.png" alt="Impostazioni con la pulizia automatica" width="440"/>
 </div>
@@ -108,7 +108,7 @@ I consigli cercano anche lo spazio lasciato dagli strumenti di sviluppo:
 | Consiglio | Cosa trova | Come pulisce |
 | --- | --- | --- |
 | **Progetti dimenticati** | `node_modules`, `.venv`, `target` (Rust), `bin`/`obj` (.NET), `build`, `Pods` e `.gradle` in progetti che non tocchi da più di 90 giorni | Cestino; `npm install`, `dotnet build` e simili li ricreano |
-| **Runtime del simulatore iOS** | Versioni del simulatore scaricate da Xcode (5–8 GB ciascuna); la più recente di ogni piattaforma parte deselezionata | `xcrun simctl runtime delete` (definitiva) |
+| **Runtime dei simulatori iOS** | Versioni del simulatore scaricate da Xcode (5–8 GB ciascuna); la più recente di ogni piattaforma parte deselezionata | `xcrun simctl runtime delete` (definitiva) |
 | **Android** | Emulatori (deselezionati per impostazione predefinita: contengono le tue app e i tuoi dati) e immagini di sistema dell’SDK | Cestino |
 | **Modelli di IA** | Modelli di Ollama e LM Studio | `ollama rm` (definitiva) o Cestino per LM Studio |
 | **Cache dei pacchetti** | Download di pip, Cargo, NuGet e CocoaPods | Cestino |

@@ -29,17 +29,17 @@
 ## 为什么
 
 小容量 SSD 很快就会被填满，而大部分空间都被你从未见过的东西占用：Docker 镜像、Xcode 构建产物、
-模拟器、`node_modules`、App 缓存、日志… Desahogo 会遍历**启动磁盘上的每一个文件**
+模拟器、`node_modules`、应用缓存、日志… Desahogo 会遍历**启动磁盘上的每一个文件**
 （约 30 秒处理数百万个文件），将它们归入各个类别，并准确显示是什么占用了你的空间。
 
 ## 功能
 
-- **按类别扫描整个磁盘**：应用程序、系统、App 数据、缓存、日志、开发、下载、
-  照片、视频、音频、文稿、压缩包与安装器、设备备份、废纸篓和其他。
+- **按类别扫描整个磁盘**：应用程序、系统、应用数据、缓存、日志、开发者、下载、
+  照片、视频、音频、文稿、归档和安装器、设备备份、废纸篓和其他。
 - **重要内容分组显示**：每个 `.app`、缓存文件夹、`node_modules`、Xcode 项目构建或 iPhone 备份
   都显示为一个条目，并附有真实大小和文件数。
-- 整个磁盘上的**最大文件**。
-- **快速清理**：一个按钮，只处理 App 会自行重建的数据（App 缓存、日志、Xcode DerivedData、
+- 整个磁盘上的**最大的文件**。
+- **快速清理**：一个按钮，只处理 App 会自行重建的数据（应用缓存、日志、Xcode DerivedData、
   模拟器缓存、npm 和 Gradle 缓存）。确认前可以看到每一项的大小。
   [具体清理哪些内容](#快速清理做了什么)。
 - **绝不背着你删除**：所有内容都会移到**废纸篓**，因此可以恢复。清倒
@@ -49,7 +49,7 @@
   （已分配）大小。App 大约 7 MB。
 - **注重隐私**：不访问网络，无遥测，无需账户。
 - **更多工具**：建议（包括被遗忘的项目和开发者工具）、空间地图、历史记录、
-  重复文件、卸载器、自动清理、移到外置磁盘以及菜单栏提醒。[见下文](#工具)。
+  重复文件、卸载器、自动清理、移到外置驱动器以及菜单栏提醒。[见下文](#工具)。
 - **命令行**：`desahogo` 命令可在终端中扫描、清理和提供建议。
   [见下文](#命令行)。
 - **在后台持续运行**：关闭窗口后，Desahogo 会继续在菜单栏中运行，
@@ -73,14 +73,14 @@
 
 | 工具 | 作用 |
 | --- | --- |
-| **建议** | 告诉你*该做什么*，并通过各工具的官方命令一键完成：`docker system prune`、`brew cleanup`、`xcrun simctl delete unavailable`、旧的 Xcode 设备支持文件和归档、90 天内未打开的下载项以及 6 个月未动过的大文件。还会列出**本地 Time Machine 快照**以及 macOS 在访达中隐藏的可清除空间。参见[它为开发者检测哪些内容](#面向开发者的建议)。 |
+| **清理建议** | 告诉你*该做什么*，并通过各工具的官方命令一键完成：`docker system prune`、`brew cleanup`、`xcrun simctl delete unavailable`、旧的 Xcode 设备支持文件和归档、90 天内未打开的下载项以及 6 个月未动过的大文件。还会列出**本地时间机器快照**以及 macOS 在访达中隐藏的可清除空间。参见[它为开发者检测哪些内容](#面向开发者的清理建议)。 |
 | **空间地图** | 整个磁盘的交互式树状图。点按文件夹打开，沿路径导航返回，显示任意文件夹或将其移到废纸篓。 |
 | **历史记录** | 每次扫描都会保存一个小摘要，并持续记录可用空间。查看可用空间图表（7 天、30 天、90 天或全部），以及两次扫描之间*增长了什么*，按文件夹和类别显示：“Docker 本周 +3.2 GB”。 |
 | **重复文件** | 先按大小、再按哈希查找相同的文件。始终至少保留一个副本，标记 APFS 克隆（释放的空间较少），并让你选择哪些副本移到废纸篓。 |
 | **卸载器** | 删除 App 及其在 `~/Library` 中的残留（Application Support、Caches、Preferences、Containers…），按 bundle ID 或名称精确匹配。 |
 | **菜单栏与提醒** | 可用空间始终显示在菜单栏中，提供快捷操作，并在空间低于阈值（默认 10 GB）时发送通知。 |
-| **自动清理** | 在设置中选择每天、每周或每月清理哪些安全来源：App 缓存、日志、Xcode DerivedData、模拟器、npm 和 Gradle 缓存、软件包缓存、Slack/Discord/Spotify 缓存、设备支持文件以及被遗忘项目的依赖项。所有内容都会移到**废纸篓**，从不执行永久性操作，并通过通知告诉你释放了多少空间（“Desahogo 释放了 3.2 GB”）。 |
-| **移到外置磁盘** | 适用于你想保留的大文件（视频、ISO、iPhone 备份）：在概览或空间地图中选择已连接的磁盘。每个文件都会被复制、读回并用 SHA-256 校验；只有在副本校验通过后，原件才会移到废纸篓。 |
+| **自动清理** | 在设置中选择每天、每周或每月清理哪些安全来源：应用缓存、日志、Xcode DerivedData、模拟器、npm 和 Gradle 缓存、软件包缓存、Slack/Discord/Spotify 缓存、设备支持文件以及被遗忘项目的依赖项。所有内容都会移到**废纸篓**，从不执行永久性操作，并通过通知告诉你释放了多少空间（“Desahogo 已释放 3.2 GB”）。 |
+| **移到外置驱动器** | 适用于你想保留的大文件（视频、ISO、iPhone 备份）：在概览或空间地图中选择已连接的磁盘。每个文件都会被复制、读回并用 SHA-256 校验；只有在副本校验通过后，原件才会移到废纸篓。 |
 | **设置** | 提醒阈值、菜单栏选项、关闭窗口后继续运行、登录时打开、语言和自动清理。 |
 
 **安全第一**：删除文件始终会移到废纸篓。永久删除的操作（Docker、Homebrew、
@@ -88,19 +88,19 @@
 确认。命令来自固定的允许列表；界面只发送一个 ID。
 
 <div align="center">
-<img src="desahogo_docs/screenshots/recommendations.png" alt="建议" width="440"/>
+<img src="desahogo_docs/screenshots/recommendations.png" alt="清理建议" width="440"/>
 <img src="desahogo_docs/screenshots/map.png" alt="空间地图" width="440"/>
 <br/>
 <img src="desahogo_docs/screenshots/duplicates.png" alt="重复文件" width="440"/>
 <img src="desahogo_docs/screenshots/uninstaller.png" alt="卸载器" width="440"/>
 <br/>
 <img src="desahogo_docs/screenshots/history.png" alt="历史记录" width="440"/>
-<img src="desahogo_docs/screenshots/move.png" alt="移到外置磁盘" width="440"/>
+<img src="desahogo_docs/screenshots/move.png" alt="移到外置驱动器" width="440"/>
 <br/>
 <img src="desahogo_docs/screenshots/settings.png" alt="包含自动清理的设置" width="440"/>
 </div>
 
-### 面向开发者的建议
+### 面向开发者的清理建议
 
 建议还会查找开发者工具遗留下来的空间：
 
@@ -112,7 +112,7 @@
 | **AI 模型** | Ollama 和 LM Studio 模型 | `ollama rm`（永久），LM Studio 则移到废纸篓 |
 | **软件包缓存** | pip、Cargo、NuGet 和 CocoaPods 的下载内容 | 废纸篓 |
 | **conda** | 软件包缓存 | `conda clean --all`（永久） |
-| **App 缓存** | Slack、Discord 和 Spotify 的缓存，App 打开时会跳过 | 废纸篓 |
+| **应用缓存** | Slack、Discord 和 Spotify 的缓存，App 打开时会跳过 | 废纸篓 |
 
 展开任意卡片即可查看每个条目并选择要清理的内容。
 

@@ -34,8 +34,8 @@ simulators, `node_modules`, app-caches, logbestanden… Desahogo doorloopt **elk
 
 ## Functies
 
-- **Scan van de hele schijf per categorie**: Apps, Systeem, App-gegevens, Caches, Logbestanden, Ontwikkeling, Downloads,
-  Foto's, Video's, Audio, Documenten, Archieven en installatieprogramma's, Apparaatbackups, Prullenmand en Overige.
+- **Scan van de hele schijf per categorie**: Programma's, Systeem, App-gegevens, Caches, Logbestanden, Ontwikkelaar, Downloads,
+  Foto's, Video's, Audio, Documenten, Archieven en installers, Apparaatreservekopieën, Prullenmand en Overige.
 - **Wat ertoe doet, gegroepeerd**: elke `.app`, cachemap, `node_modules`, Xcode-projectbuild of iPhone-backup
   verschijnt als één onderdeel met de werkelijke grootte en het aantal bestanden.
 - **Grootste bestanden** op de hele schijf.
@@ -78,10 +78,10 @@ Naast het overzicht heeft Desahogo een navigatiekolom met zes extra secties (⌘
 | **Ruimtekaart** | Een interactieve treemap van de hele schijf. Klik op een map om hem te openen, ga terug via het kruimelpad, toon een map of verplaats hem naar de Prullenmand. |
 | **Geschiedenis** | Elke scan bewaart een kleine samenvatting en de vrije ruimte wordt in de loop van de tijd gemeten. Bekijk een grafiek van je vrije ruimte (7 dagen, 30 dagen, 90 dagen of alles) en *wat er is gegroeid* tussen twee scans, per map en per categorie: "Docker +3,2 GB deze week". |
 | **Duplicaten** | Vindt identieke bestanden op grootte en daarna op hash. Houdt altijd minstens één kopie, markeert APFS-klonen (die minder ruimte vrijmaken) en laat je kiezen welke kopieën naar de Prullenmand gaan. |
-| **Verwijderprogramma** | Verwijdert een app samen met de restanten in `~/Library` (Application Support, Caches, Preferences, Containers…), exact gekoppeld via bundle-ID of naam. |
+| **Verwijderen** | Verwijdert een app samen met de restanten in `~/Library` (Application Support, Caches, Preferences, Containers…), exact gekoppeld via bundle-ID of naam. |
 | **Menubalk en meldingen** | Vrije ruimte altijd zichtbaar in de menubalk, snelle acties en een melding wanneer je onder je drempel zakt (standaard 10 GB). |
 | **Automatisch opschonen** | Kies in Instellingen welke veilige bronnen dagelijks, wekelijks of maandelijks worden opgeschoond: app-caches, logbestanden, Xcode-DerivedData, simulator-, npm- en Gradle-caches, pakketcaches, Slack-/Discord-/Spotify-caches, apparaatondersteuningsbestanden en afhankelijkheden van vergeten projecten. Alles gaat naar de **Prullenmand**, er worden nooit permanente acties uitgevoerd en een melding vertelt je hoeveel er is vrijgemaakt ("Desahogo heeft 3,2 GB vrijgemaakt"). |
-| **Verplaatsen naar externe schijf** | Voor grote bestanden die je wilt bewaren (video's, ISO's, iPhone-backups): kies een aangesloten schijf vanuit het Overzicht of de Ruimtekaart. Elk bestand wordt gekopieerd, teruggelezen en gecontroleerd met SHA-256; het origineel gaat pas naar de Prullenmand nadat de kopie is geverifieerd. |
+| **Verplaats naar een externe schijf** | Voor grote bestanden die je wilt bewaren (video's, ISO's, iPhone-backups): kies een aangesloten schijf vanuit het Overzicht of de Ruimtekaart. Elk bestand wordt gekopieerd, teruggelezen en gecontroleerd met SHA-256; het origineel gaat pas naar de Prullenmand nadat de kopie is geverifieerd. |
 | **Instellingen** | Meldingsdrempel, menubalkopties, actief blijven als het venster gesloten is, openen bij inloggen, taal en automatisch opschonen. |
 
 **Veiligheid voorop:** verwijderde bestanden gaan altijd naar de Prullenmand. Acties die permanent verwijderen (Docker, Homebrew,
@@ -93,10 +93,10 @@ bevestiging. Commando's komen uit een vaste lijst van toegestane commando's; de 
 <img src="desahogo_docs/screenshots/map.png" alt="Ruimtekaart" width="440"/>
 <br/>
 <img src="desahogo_docs/screenshots/duplicates.png" alt="Duplicaten" width="440"/>
-<img src="desahogo_docs/screenshots/uninstaller.png" alt="Verwijderprogramma" width="440"/>
+<img src="desahogo_docs/screenshots/uninstaller.png" alt="Verwijderen" width="440"/>
 <br/>
 <img src="desahogo_docs/screenshots/history.png" alt="Geschiedenis" width="440"/>
-<img src="desahogo_docs/screenshots/move.png" alt="Verplaatsen naar een externe schijf" width="440"/>
+<img src="desahogo_docs/screenshots/move.png" alt="Verplaats naar een externe schijf" width="440"/>
 <br/>
 <img src="desahogo_docs/screenshots/settings.png" alt="Instellingen met automatisch opschonen" width="440"/>
 </div>
@@ -198,9 +198,9 @@ en open de app daarna opnieuw. Desahogo toont een banner met een snelkoppeling w
 ### Sta berichtgeving toe (voor meldingen)
 
 Meldingen bij weinig ruimte en de samenvatting van automatisch opschonen zijn macOS-berichten. Omdat Desahogo niet
-genotariseerd is, kan macOS ze stilletjes blokkeren. Open **Instellingen → Meldingen bij weinig ruimte → Open berichtinstellingen**
-(of **Systeeminstellingen → Berichtgeving → Desahogo**) en schakel **Sta berichtgeving toe** in, en gebruik daarna **Testmelding
-versturen** om het te controleren. Als macOS ze nog steeds weigert, laat Desahogo je dat weten in plaats van te doen alsof de melding is verstuurd.
+genotariseerd is, kan macOS ze stilletjes blokkeren. Open **Instellingen → Meldingen bij weinig ruimte → Open instellingen voor berichtgeving**
+(of **Systeeminstellingen → Berichtgeving → Desahogo**) en schakel **Sta berichtgeving toe** in, en gebruik daarna **Stuur
+testmelding** om het te controleren. Als macOS ze nog steeds weigert, laat Desahogo je dat weten in plaats van te doen alsof de melding is verstuurd.
 
 ### Waarom de Gatekeeper-waarschuwing?
 
