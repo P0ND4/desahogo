@@ -16,6 +16,7 @@ import {PermissionBanner} from '../components/molecules/PermissionBanner'
 import {Button} from '../components/atoms/Button'
 import {OverviewContainer} from './OverviewContainer'
 import {RecommendationsContainer} from './RecommendationsContainer'
+import {DuplicatesContainer} from './DuplicatesContainer'
 
 const SIDEBAR_ITEMS: readonly SidebarItem[] = [
   {id: 'overview', icon: 'home'},
@@ -46,6 +47,7 @@ export function AppContainer() {
   const describeError = useCallback((raw: string | null) => {
     if (!raw) return null
     if (/protected/i.test(raw)) return t('errors.protected')
+    if (/at least one copy/i.test(raw)) return t('errors.lastCopy')
     if (/already running/i.test(raw)) return t('errors.scanRunning')
     return raw
   }, [t])
@@ -69,6 +71,9 @@ export function AppContainer() {
       case 'recommendations':
         return <RecommendationsContainer home={overview?.home ?? ''} notify={notify} describeError={describeError}
                                          onChanged={() => void refresh()}/>
+      case 'duplicates':
+        return <DuplicatesContainer home={overview?.home ?? ''} notify={notify} describeError={describeError}
+                                    onChanged={() => void refresh()}/>
       case 'spaceMap':
         return placeholder(t('placeholder.spaceMap'), scan.result ? undefined : {
           notice: t('placeholder.spaceMapNeedsScan'),
