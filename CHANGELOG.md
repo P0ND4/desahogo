@@ -7,6 +7,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-11-28
+
+### Fixed
+
+- Recommendations no longer reload the whole section after an action: the card updates at once and the
+  rest refreshes in the background, keeping your selections. "Refresh" also keeps the list visible.
+
 ## [0.5.0] - 2026-11-28
 
 Keeps working in the background and speaks 12 languages.
@@ -172,7 +179,8 @@ First public release.
 - Universal DMG (Apple Silicon and Intel), ad-hoc signed, and Homebrew cask:
   `brew install --cask p0nd4/tap/desahogo`.
 
-[Unreleased]: https://github.com/P0ND4/desahogo/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/P0ND4/desahogo/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/P0ND4/desahogo/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/P0ND4/desahogo/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/P0ND4/desahogo/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/P0ND4/desahogo/compare/v0.2.1...v0.3.0
