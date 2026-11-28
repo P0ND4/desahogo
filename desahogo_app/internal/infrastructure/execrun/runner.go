@@ -1,0 +1,106 @@
+// Package execrun runs allowlisted commands without a shell, with the PATH a
+// GUI app needs (apps launched from Finder get a minimal one).
+package execrun
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/P0ND4/desahogo/desahogo_app/internal/application"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
+)
+
+// maxOutput caps what is kept from each stream.
+const maxOutput = 4 << 20
+
+// SearchPath lists where developer tools are installed on a Mac.
+func SearchPath(home string) []string {
+	return []string{
+		"/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin",
+		"/Applications/Docker.app/Contents/Resources/bin", filepath.Join(home, ".docker/bin"),
+	}
+}
+
+// Runner implements application.CommandRunner.
+type Runner struct {
+	// Dirs is the only search path, also exported as PATH to the child.
+	Dirs []string
+}
+
+var _ application.CommandRunner = Runner{}
+
+// LookPath finds an executable by bare name in Dirs.
+func (r Runner) LookPath(name string) (string, error) {
+	if name == "" || strings.ContainsRune(name, '/') {
+		return "", fmt.Errorf("invalid command name %q", name)
+	}
+	for _, d := range r.Dirs {
+		p := filepath.Join(d, name)
+		if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0 {
+			return p, nil
+		}
+	}
+	return "", fmt.Errorf("%s: %w", name, exec.ErrNotFound)
+}
+
+// Run executes cmd with its argument array. The whole process group is killed
+// when ctx ends, so tools that spawn children (brew) stop too.
+func (r Runner) Run(ctx context.Context, cmd domain.Command) (application.CommandOutput, error) {
+	path, err := r.LookPath(cmd.Name)
+	if err != nil {
+		return application.CommandOutput{}, err
+	}
+	c := exec.CommandContext(ctx, path, cmd.Args...)
+	c.Env = append(r.env(), cmd.Env...)
+	c.Stdin = nil
+	var stdout, stderr limitedBuffer
+	c.Stdout, c.Stderr = &stdout, &stderr
+	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	c.Cancel = func() error { return syscall.Kill(-c.Process.Pid, syscall.SIGKILL) }
+	c.WaitDelay = 2 * time.Second
+	err = c.Run()
+	out := application.CommandOutput{Stdout: stdout.String(), Stderr: stderr.String()}
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return out, ctxErr
+	}
+	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) {
+			return out, fmt.Errorf("%s exited with status %d", cmd.Name, exit.ExitCode())
+		}
+		return out, err
+	}
+	return out, nil
+}
+
+// env is the parent environment with PATH replaced by Dirs.
+func (r Runner) env() []string {
+	env := make([]string, 0, len(os.Environ())+1)
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(kv, "PATH=") {
+			env = append(env, kv)
+		}
+	}
+	return append(env, "PATH="+strings.Join(r.Dirs, ":"))
+}
+
+type limitedBuffer struct{ bytes.Buffer }
+
+func (b *limitedBuffer) Write(p []byte) (int, error) {
+	if room := maxOutput - b.Len(); room > 0 {
+		if len(p) > room {
+			b.Buffer.Write(p[:room])
+		} else {
+			b.Buffer.Write(p)
+		}
+	}
+	return len(p), nil
+}
