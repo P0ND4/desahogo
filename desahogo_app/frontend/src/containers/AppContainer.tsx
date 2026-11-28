@@ -19,12 +19,14 @@ import {RecommendationsContainer} from './RecommendationsContainer'
 import {DuplicatesContainer} from './DuplicatesContainer'
 import {UninstallerContainer} from './UninstallerContainer'
 import {SpaceMapContainer} from './SpaceMapContainer'
+import {HistoryContainer} from './HistoryContainer'
 import {SettingsContainer} from './SettingsContainer'
 
 const SIDEBAR_ITEMS: readonly SidebarItem[] = [
   {id: 'overview', icon: 'home'},
   {id: 'recommendations', icon: 'lightbulb'},
   {id: 'spaceMap', icon: 'treemap'},
+  {id: 'history', icon: 'history'},
   {id: 'duplicates', icon: 'copy'},
   {id: 'uninstaller', icon: 'package'},
   {id: 'settings', icon: 'settings'},
@@ -64,6 +66,7 @@ export function AppContainer() {
     if (/app is running/i.test(raw)) return t('errors.appRunning')
     if (/run a scan first/i.test(raw)) return t('placeholder.spaceMapNeedsScan')
     if (/not in the space map/i.test(raw)) return t('errors.notInMap')
+    if (/two scans are needed/i.test(raw)) return t('history.empty')
     return raw
   }, [t])
 
@@ -104,6 +107,9 @@ export function AppContainer() {
             {t('placeholder.goToOverview')}
           </Button>,
         })
+      case 'history':
+        return <HistoryContainer overview={overview} notify={notify} describeError={describeError}
+                                 onGoToOverview={() => setSection('overview')}/>
       case 'settings':
         return <SettingsContainer overview={overview} notify={notify}/>
     }
