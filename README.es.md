@@ -192,6 +192,14 @@ Para analizarlo absolutamente todo: **Ajustes del Sistema → Privacidad y segur
 disco → activa Desahogo** y vuelve a abrir la app. Desahogo muestra un aviso con un acceso directo cuando
 falta el permiso.
 
+### Permite las notificaciones (para las alertas)
+
+Las alertas de poco espacio y el resumen de la limpieza automática son notificaciones de macOS. Como
+Desahogo no está notarizado, macOS puede bloquearlas sin avisar. Abre **Ajustes → Alertas de poco espacio →
+Abrir ajustes de notificaciones** (o **Ajustes del Sistema → Notificaciones → Desahogo**), activa **Permitir
+notificaciones** y pulsa **Enviar alerta de prueba** para comprobarlo. Si macOS aún las rechaza, Desahogo te
+lo dice en lugar de fingir que la alerta se envió.
+
 ### Por qué aparece el aviso de Gatekeeper
 
 Desahogo es gratis y de código abierto, y se distribuye sin una cuenta de pago de Apple Developer, así que

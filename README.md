@@ -189,6 +189,13 @@ macOS hides Mail, Messages, Safari and other protected folders from every app un
 To scan absolutely everything: **System Settings → Privacy & Security → Full Disk Access → enable Desahogo**,
 then reopen the app. Desahogo shows a banner with a shortcut when the permission is missing.
 
+### Allow notifications (for alerts)
+
+Low-space alerts and the automatic cleanup summary are macOS notifications. Because Desahogo is not
+notarized, macOS may block them silently. Open **Settings → Low-space alerts → Open notification settings**
+(or **System Settings → Notifications → Desahogo**) and turn on **Allow notifications**, then use **Send test
+alert** to check. If macOS still refuses, Desahogo tells you instead of pretending the alert was sent.
+
 ### Why the Gatekeeper warning?
 
 Desahogo is free and open source and is distributed without a paid Apple Developer account, so it is
