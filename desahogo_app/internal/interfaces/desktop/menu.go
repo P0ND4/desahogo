@@ -46,8 +46,12 @@ func (a *App) buildMenu(lang string) *menu.Menu {
 	return m
 }
 
-// SetLanguage localizes the native menu. Called by the UI whenever its language changes.
+// SetLanguage localizes the native menu, the menu bar item and alerts. Called by
+// the UI whenever its language changes.
 func (a *App) SetLanguage(lang string) {
+	if a.deps.Monitor != nil {
+		a.deps.Monitor.SetLanguage(lang)
+	}
 	if a.ctx == nil {
 		return
 	}

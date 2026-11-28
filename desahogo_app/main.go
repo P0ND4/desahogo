@@ -20,6 +20,7 @@ import (
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/filehash"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/fswalk"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/macos"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/settingsfile"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/interfaces/desktop"
 )
 
@@ -81,6 +82,15 @@ func main() {
 		Bin:       bin,
 		Workers:   4,
 	})
+	monitor := application.NewMonitorService(application.MonitorDeps{
+		Disk:         macos.DiskStats{},
+		Path:         "/",
+		Notifier:     macos.Notifier{Runner: runner},
+		Presenter:    macos.StatusItem{},
+		Store:        settingsfile.Store{Path: settingsfile.DefaultPath(home)},
+		RefreshEvery: time.Minute,
+		CheckEvery:   5 * time.Minute,
+	})
 	app := desktop.New(desktop.Deps{
 		Home:             home,
 		Roots:            []string{"/"},
@@ -94,7 +104,10 @@ func main() {
 		Permissions:      macos.Permissions{Home: home},
 		Reveal:           macos.RevealInFinder,
 		EnableFullScreen: macos.EnableNativeFullScreen,
+		Monitor:          monitor,
+		SetHideOnClose:   macos.SetHideOnClose,
 	})
+	macos.SetStatusActionHandler(desktop.StatusActionHandler(app))
 
 	err = wails.Run(&options.App{
 		Title:     "Desahogo",
@@ -108,8 +121,11 @@ func main() {
 		BackgroundColour: &options.RGBA{R: 19, G: 19, B: 20, A: 255},
 		OnStartup:        app.Startup,
 		OnDomReady:       app.DomReady,
-		Menu:             desktop.ApplicationMenu(app),
-		Bind:             []interface{}{app},
+		// Closing the window hides the app while it is kept in the menu bar;
+		// SaveSettings changes this at runtime.
+		HideWindowOnClose: monitor.Settings().KeepInMenuBar,
+		Menu:              desktop.ApplicationMenu(app),
+		Bind:              []interface{}{app},
 		Mac: &mac.Options{
 			TitleBar:             mac.TitleBarHiddenInset(),
 			Appearance:           mac.NSAppearanceNameDarkAqua,

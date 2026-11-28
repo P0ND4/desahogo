@@ -34,6 +34,10 @@ export function GetRecommendations() {
   return window['go']['desktop']['App']['GetRecommendations']();
 }
 
+export function GetSettings() {
+  return window['go']['desktop']['App']['GetSettings']();
+}
+
 export function ListApps() {
   return window['go']['desktop']['App']['ListApps']();
 }
@@ -62,6 +66,10 @@ export function RunQuickClean(arg1) {
   return window['go']['desktop']['App']['RunQuickClean'](arg1);
 }
 
+export function SaveSettings(arg1) {
+  return window['go']['desktop']['App']['SaveSettings'](arg1);
+}
+
 export function SetLanguage(arg1) {
   return window['go']['desktop']['App']['SetLanguage'](arg1);
 }
@@ -72,6 +80,10 @@ export function StartDuplicateScan() {
 
 export function StartScan() {
   return window['go']['desktop']['App']['StartScan']();
+}
+
+export function TestAlert() {
+  return window['go']['desktop']['App']['TestAlert']();
 }
 
 export function ToggleFullScreen() {
