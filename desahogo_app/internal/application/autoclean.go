@@ -30,13 +30,33 @@ const (
 	SkipUnavailable = "unavailable"
 )
 
+// ErrOperationBusy: another Desahogo process (the app or the command line)
+// is cleaning right now.
+var ErrOperationBusy = errors.New("Desahogo is busy with another cleanup")
+
+// ProcessLock is an advisory lock shared by every Desahogo process, so the
+// app and the command line never clean at the same time.
+type ProcessLock interface {
+	// TryLock takes the lock without waiting. It returns ErrOperationBusy
+	// when another process holds it.
+	TryLock() (release func(), err error)
+}
+
 // ActivityGuard keeps the automatic cleanup and manual operations apart: the
 // automatic cleanup never starts while a manual scan or cleanup runs, and
-// manual operations are refused while it runs. A nil guard allows everything.
+// manual operations are refused while it runs. Cleanups (destructive
+// operations) and the automatic cleanup also hold Process, when set, so they
+// are refused while another Desahogo process cleans. A nil guard allows
+// everything.
 type ActivityGuard struct {
+	Process ProcessLock
+
 	mu     sync.Mutex
 	manual int
 	auto   bool
+	// holders counts the operations of this process sharing the process lock.
+	holders int
+	release func()
 }
 
 // BeginManual marks a manual operation as running until end is called.
@@ -60,17 +80,75 @@ func (g *ActivityGuard) BeginManual() (end func(), err error) {
 	}, nil
 }
 
-// tryAuto starts the automatic cleanup when nothing else runs.
+// BeginDestructive marks a manual cleanup as running until end is called. It
+// also holds the process lock; cleanups of this same process share it.
+func (g *ActivityGuard) BeginDestructive() (end func(), err error) {
+	if g == nil {
+		return func() {}, nil
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.auto {
+		return nil, ErrAutoCleanRunning
+	}
+	if err := g.holdLocked(); err != nil {
+		return nil, err
+	}
+	g.manual++
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			g.mu.Lock()
+			g.manual--
+			g.letGoLocked()
+			g.mu.Unlock()
+		})
+	}, nil
+}
+
+// holdLocked takes the process lock for one more operation. g.mu is held.
+func (g *ActivityGuard) holdLocked() error {
+	if g.Process == nil {
+		return nil
+	}
+	if g.holders == 0 {
+		release, err := g.Process.TryLock()
+		if err != nil {
+			return err
+		}
+		g.release = release
+	}
+	g.holders++
+	return nil
+}
+
+// letGoLocked releases the process lock after the last operation. g.mu is held.
+func (g *ActivityGuard) letGoLocked() {
+	if g.Process == nil || g.holders == 0 {
+		return
+	}
+	if g.holders--; g.holders == 0 && g.release != nil {
+		g.release()
+		g.release = nil
+	}
+}
+
+// tryAuto starts the automatic cleanup when nothing else runs, in this
+// process or in another one.
 func (g *ActivityGuard) tryAuto() (end func(), ok bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.auto || g.manual > 0 {
 		return nil, false
 	}
+	if err := g.holdLocked(); err != nil {
+		return nil, false
+	}
 	g.auto = true
 	return func() {
 		g.mu.Lock()
 		g.auto = false
+		g.letGoLocked()
 		g.mu.Unlock()
 	}, true
 }

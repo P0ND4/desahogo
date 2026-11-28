@@ -20,6 +20,7 @@ import (
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/filehash"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/fswalk"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/macos"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/oplock"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/interfaces/cli"
 )
 
@@ -87,6 +88,7 @@ func run() int {
 		Recommendations: recommendations,
 		Duplicates:      duplicates,
 		Disk:            macos.DiskStats{},
+		Lock:            oplock.Lock{Path: oplock.DefaultPath(home)},
 	}, os.Args[1:])
 }
 

@@ -43,7 +43,7 @@ func (a *App) StartMoveToVolume(paths []string, volumeMount string) error {
 		a.moveMu.Unlock()
 		return ErrMoveRunning
 	}
-	end, err := a.deps.Guard.BeginManual()
+	end, err := a.deps.Guard.BeginDestructive()
 	if err != nil {
 		a.moveMu.Unlock()
 		return err

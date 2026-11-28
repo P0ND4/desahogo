@@ -39,6 +39,11 @@ func (a *App) UninstallApp(appPath string, leftovers []string) (application.Unin
 	if a.deps.Uninstaller == nil {
 		return application.UninstallResult{}, ErrUninstallerDisabled
 	}
+	end, err := a.deps.Guard.BeginDestructive()
+	if err != nil {
+		return application.UninstallResult{}, err
+	}
+	defer end()
 	defer a.refreshStatus()
 	return a.deps.Uninstaller.Uninstall(a.context(), appPath, leftovers)
 }

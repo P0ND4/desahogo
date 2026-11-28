@@ -59,7 +59,8 @@ type Deps struct {
 	AutoClean *application.AutoCleanService
 	// Move copies large items to an external drive, verified. Optional.
 	Move *application.MoveService
-	// Guard keeps manual scans and cleanups apart from the automatic cleanup. Optional.
+	// Guard keeps manual scans and cleanups apart from the automatic cleanup,
+	// and cleanups apart from other Desahogo processes. Optional.
 	Guard *application.ActivityGuard
 	// ShowWindow and Quit default to the Wails runtime; tests replace them.
 	ShowWindow func()
@@ -176,7 +177,7 @@ func (a *App) PreviewQuickClean() (application.CleanPreview, error) {
 
 // RunQuickClean moves the selected targets' contents to the Trash.
 func (a *App) RunQuickClean(targetIDs []string) (application.CleanResult, error) {
-	end, err := a.deps.Guard.BeginManual()
+	end, err := a.deps.Guard.BeginDestructive()
 	if err != nil {
 		return application.CleanResult{}, err
 	}
@@ -187,6 +188,11 @@ func (a *App) RunQuickClean(targetIDs []string) (application.CleanResult, error)
 
 // MoveToTrash moves one item chosen by the user to the Trash.
 func (a *App) MoveToTrash(path string) error {
+	end, err := a.deps.Guard.BeginDestructive()
+	if err != nil {
+		return err
+	}
+	defer end()
 	if err := a.deps.Clean.MoveToTrash(path); err != nil {
 		return err
 	}
@@ -198,7 +204,7 @@ func (a *App) MoveToTrash(path string) error {
 // EmptyTrash permanently deletes the Trash contents. Like every cleanup it is
 // refused while the automatic cleanup runs.
 func (a *App) EmptyTrash() error {
-	end, err := a.deps.Guard.BeginManual()
+	end, err := a.deps.Guard.BeginDestructive()
 	if err != nil {
 		return err
 	}

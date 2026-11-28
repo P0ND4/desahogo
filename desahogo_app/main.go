@@ -23,6 +23,7 @@ import (
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/fswalk"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/historyfile"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/macos"
+	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/oplock"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/infrastructure/settingsfile"
 	"github.com/P0ND4/desahogo/desahogo_app/internal/interfaces/desktop"
 )
@@ -102,7 +103,8 @@ func main() {
 	})
 	clean := application.NewQuickCleanService(home, bin, meter)
 	notifier := macos.Notifier{Runner: runner}
-	guard := &application.ActivityGuard{}
+	// The same lock as the command line: the two never clean at once.
+	guard := &application.ActivityGuard{Process: oplock.Lock{Path: oplock.DefaultPath(home)}}
 	// The automatic cleanup reads its settings and language from the monitor,
 	// which ticks it; it only ever moves allowed sources to the Trash.
 	var monitor *application.MonitorService

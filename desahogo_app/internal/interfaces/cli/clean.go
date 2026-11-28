@@ -22,7 +22,9 @@ Usage:
 Quick clean empties caches and logs that apps and tools rebuild on demand by
 moving their contents to the Trash. By default it is a dry run that lists what
 would move and the total. Items are moved only with --yes. If any item could
-not be moved, what moved is still reported and the exit code is 1.
+not be moved, what moved is still reported and the exit code is 1. While the
+Desahogo app is cleaning, --yes is refused ("Desahogo is busy with another
+cleanup") and the exit code is 1.
 
 Options:
   --dry-run          Only list what would move (the default)
@@ -85,7 +87,12 @@ func runClean(ctx context.Context, c *cli, args []string) int {
 	for _, t := range selected.Targets {
 		ids = append(ids, t.ID)
 	}
+	release, err := c.hold()
+	if err != nil {
+		return c.fail("clean", err)
+	}
 	res, err := c.Clean.Run(ctx, ids)
+	release()
 	if err != nil {
 		return c.fail("clean", err)
 	}

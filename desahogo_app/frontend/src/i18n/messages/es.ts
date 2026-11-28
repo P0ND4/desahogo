@@ -501,6 +501,7 @@ export const es: Messages = {
     protected: 'Este elemento está protegido y no se puede mover a la Papelera.',
     scanRunning: 'Ya hay un análisis en curso.',
     appRunning: 'Cierra la app antes de eliminarla.',
+    otherCleanup: 'Desahogo está ocupado con otra limpieza. Vuelve a intentarlo cuando termine.',
     notInMap: 'Esta carpeta ya no está en el mapa. Vuelve a analizar para actualizarlo.',
     generic: 'Algo salió mal',
   },

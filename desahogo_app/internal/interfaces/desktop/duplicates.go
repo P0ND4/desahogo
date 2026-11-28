@@ -89,6 +89,11 @@ func (a *App) TrashDuplicates(paths []string) (application.DuplicatesTrashResult
 	if a.deps.Duplicates == nil {
 		return application.DuplicatesTrashResult{}, ErrDuplicatesDisabled
 	}
+	end, err := a.deps.Guard.BeginDestructive()
+	if err != nil {
+		return application.DuplicatesTrashResult{}, err
+	}
+	defer end()
 	defer a.refreshStatus()
 	return a.deps.Duplicates.Trash(a.context(), paths)
 }

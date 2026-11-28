@@ -64,6 +64,7 @@ export function AppContainer() {
     if (/at least one copy/i.test(raw)) return t('errors.lastCopy')
     if (/already running/i.test(raw)) return t('errors.scanRunning')
     if (/app is running/i.test(raw)) return t('errors.appRunning')
+    if (/busy with another cleanup/i.test(raw)) return t('errors.otherCleanup')
     if (/run a scan first/i.test(raw)) return t('placeholder.spaceMapNeedsScan')
     if (/not in the space map/i.test(raw)) return t('errors.notInMap')
     if (/two scans are needed/i.test(raw)) return t('history.empty')

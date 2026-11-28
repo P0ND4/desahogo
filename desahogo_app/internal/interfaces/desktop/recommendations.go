@@ -37,7 +37,7 @@ func (a *App) ApplyRecommendation(id string, paths []string) (application.Recomm
 	if a.deps.Recommendations == nil {
 		return application.RecommendationResult{}, ErrRecommendationsDisabled
 	}
-	end, err := a.deps.Guard.BeginManual()
+	end, err := a.deps.Guard.BeginDestructive()
 	if err != nil {
 		return application.RecommendationResult{}, err
 	}

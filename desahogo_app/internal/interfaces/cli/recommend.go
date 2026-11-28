@@ -26,7 +26,8 @@ projects and more, and lists what each recommendation would free. Read-only.
 "recommend apply" applies a Trash recommendation: it moves the items selected
 by default to the Trash, and only with --yes (without it, it lists them). If
 any item could not be moved, what moved is still reported and the exit code
-is 1.
+is 1. While the Desahogo app is cleaning, --yes is refused ("Desahogo is busy
+with another cleanup") and the exit code is 1.
 Recommendations that run a command or delete permanently are never run from
 the command line: their exact command is printed so you can run it from the
 app, where it can be confirmed. LM Studio models (lmstudio_models) all start
@@ -179,7 +180,12 @@ func (c *cli) applyRecommendation(ctx context.Context, id domain.RecommendationI
 		return ExitOK
 	}
 
+	release, err := c.hold()
+	if err != nil {
+		return c.fail("recommend", err)
+	}
 	res, err := c.Recommendations.ApplyTrash(ctx, string(id), paths)
+	release()
 	if err != nil {
 		return c.fail("recommend", err)
 	}

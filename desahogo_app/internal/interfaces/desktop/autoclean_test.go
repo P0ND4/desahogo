@@ -90,7 +90,9 @@ func TestManualOperationsAreRefusedWhileTheAutomaticCleanupRuns(t *testing.T) {
 	})
 	a := New(Deps{AutoClean: svc, Guard: guard,
 		Recommendations: application.NewRecommendationsService(application.RecommendationsDeps{}),
-		Clean:           application.NewQuickCleanService("/nonexistent-home", nil, nil)})
+		Clean:           application.NewQuickCleanService("/nonexistent-home", nil, nil),
+		Duplicates:      application.NewDuplicatesService(application.DuplicatesDeps{}),
+		Uninstaller:     application.NewUninstallerService(application.UninstallerDeps{})})
 	done := make(chan struct{})
 	go func() {
 		_, _ = svc.RunNow(context.Background())
@@ -113,11 +115,58 @@ func TestManualOperationsAreRefusedWhileTheAutomaticCleanupRuns(t *testing.T) {
 	if err := a.EmptyTrash(); !errors.Is(err, application.ErrAutoCleanRunning) {
 		t.Errorf("EmptyTrash = %v", err)
 	}
+	if err := a.MoveToTrash("/nonexistent-home/x"); !errors.Is(err, application.ErrAutoCleanRunning) {
+		t.Errorf("MoveToTrash = %v", err)
+	}
+	if _, err := a.TrashDuplicates([]string{"/nonexistent-home/x"}); !errors.Is(err, application.ErrAutoCleanRunning) {
+		t.Errorf("TrashDuplicates = %v", err)
+	}
+	if _, err := a.UninstallApp("/Applications/X.app", nil); !errors.Is(err, application.ErrAutoCleanRunning) {
+		t.Errorf("UninstallApp = %v", err)
+	}
 	if st, _ := a.GetAutoCleanStatus(); !st.Running {
 		t.Error("status is not running")
 	}
 	close(q.release)
 	<-done
+}
+
+// otherProcess is a process lock held by another Desahogo process (the CLI).
+type otherProcess struct{}
+
+func (otherProcess) TryLock() (func(), error) { return nil, application.ErrOperationBusy }
+
+func TestCleanupsAreRefusedWhileTheCommandLineCleans(t *testing.T) {
+	guard := &application.ActivityGuard{Process: otherProcess{}}
+	a := New(Deps{Guard: guard,
+		Recommendations: application.NewRecommendationsService(application.RecommendationsDeps{}),
+		Clean:           application.NewQuickCleanService("/nonexistent-home", nil, nil),
+		Duplicates:      application.NewDuplicatesService(application.DuplicatesDeps{}),
+		Uninstaller:     application.NewUninstallerService(application.UninstallerDeps{})})
+	if _, err := a.RunQuickClean([]string{"user_logs"}); !errors.Is(err, application.ErrOperationBusy) {
+		t.Errorf("RunQuickClean = %v", err)
+	}
+	if _, err := a.ApplyRecommendation("package_caches", nil); !errors.Is(err, application.ErrOperationBusy) {
+		t.Errorf("ApplyRecommendation = %v", err)
+	}
+	if err := a.EmptyTrash(); !errors.Is(err, application.ErrOperationBusy) {
+		t.Errorf("EmptyTrash = %v", err)
+	}
+	if err := a.MoveToTrash("/nonexistent-home/x"); !errors.Is(err, application.ErrOperationBusy) {
+		t.Errorf("MoveToTrash = %v", err)
+	}
+	if _, err := a.TrashDuplicates([]string{"/nonexistent-home/x"}); !errors.Is(err, application.ErrOperationBusy) {
+		t.Errorf("TrashDuplicates = %v", err)
+	}
+	if _, err := a.UninstallApp("/Applications/X.app", nil); !errors.Is(err, application.ErrOperationBusy) {
+		t.Errorf("UninstallApp = %v", err)
+	}
+	// Read-only analysis is not a cleanup: it still runs.
+	end, err := guard.BeginManual()
+	if err != nil {
+		t.Fatalf("BeginManual = %v", err)
+	}
+	end()
 }
 
 func TestAutoCleanWithoutServiceFailsSafely(t *testing.T) {
