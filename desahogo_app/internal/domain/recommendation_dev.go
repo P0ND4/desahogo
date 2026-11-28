@@ -25,6 +25,11 @@ func HasItemCommands(id RecommendationID) bool {
 	return id == RecSimRuntimes || id == RecOllama
 }
 
+// NeedsItemChoice reports whether every item of a recommendation starts
+// unselected, so the user must pick them in the app. The command line, which
+// only applies the items selected by default, refuses these.
+func NeedsItemChoice(id RecommendationID) bool { return id == RecLMStudio }
+
 // ItemCommand builds the command that removes one selected item of a
 // recommendation with per-item commands. The key is validated strictly.
 func ItemCommand(id RecommendationID, key string) (Command, error) {

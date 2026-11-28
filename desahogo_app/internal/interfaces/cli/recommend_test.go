@@ -133,6 +133,24 @@ func TestRecommendApplyRefusesPermanentCommand(t *testing.T) {
 	}
 }
 
+func TestRecommendApplyRefusesLMStudioModels(t *testing.T) {
+	recs := sampleRecs()
+	recs.report.Recommendations = append(recs.report.Recommendations, application.Recommendation{
+		ID: domain.RecLMStudio, Kind: domain.KindTrash, Bytes: 5_000_000_000, Selectable: true,
+		Available: true, Actionable: true, Items: []application.RecommendationItem{
+			{Path: "/Users/test/.lmstudio/models/a/b", Bytes: 5_000_000_000, Deselected: true},
+		}})
+	for _, args := range [][]string{{"recommend", "apply", "lmstudio_models"}, {"recommend", "apply", "lmstudio_models", "--yes"}} {
+		code, _, errOut := run(t, Deps{Recommendations: recs}, args...)
+		if code != ExitError || len(recs.applied) != 0 {
+			t.Fatalf("%v: code=%d applied=%v", args, code, recs.applied)
+		}
+		if !strings.Contains(errOut, "lmstudio_models is not run from the command line: choose the models to remove in the app") {
+			t.Fatalf("%v: stderr = %q", args, errOut)
+		}
+	}
+}
+
 func TestRecommendApplyUnavailableExits1(t *testing.T) {
 	recs := sampleRecs()
 	recs.report.Recommendations = append(recs.report.Recommendations, application.Recommendation{
