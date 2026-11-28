@@ -1,8 +1,8 @@
-import {AppContainer} from './containers/AppContainer'
-import {ScanProvider} from './hooks/ScanContext'
-import {DuplicatesProvider} from './hooks/DuplicatesContext'
-import {I18nProvider} from './i18n/I18nProvider'
-import {backend} from './lib/backend'
+import {AppContainer} from './app/containers/AppContainer'
+import {ScanProvider} from './app/providers/ScanContext'
+import {DuplicatesProvider} from './app/providers/DuplicatesContext'
+import {I18nProvider} from './i18n/providers/I18nProvider'
+import {backend} from './shared/lib/backend'
 
 const localizeMenus = (lang: string) => void backend.setLanguage(lang).catch(() => {})
 
