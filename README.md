@@ -46,6 +46,7 @@ simulators, `node_modules`, app caches, logs… Desahogo walks **every file on y
 - **Fast and light**: concurrent Go scanner, symlink-safe, counts hardlinks once and uses real on-disk
   (allocated) sizes. The app is about 7 MB.
 - **Private**: no network access, no telemetry, no account.
+- **More tools**: recommendations, space map, duplicates, uninstaller and menu bar alerts. [See below](#tools).
 - **Speaks your language**: English and Spanish, picked automatically from macOS and switchable at any
   time. [Add yours](CONTRIBUTING.md#add-a-language).
 - **Made for any screen**: native full screen (green button or ⌃⌘F), double-click the top bar to zoom, and a
@@ -56,6 +57,31 @@ simulators, `node_modules`, app caches, logs… Desahogo walks **every file on y
 <img src="desahogo_docs/screenshots/scanning.png" alt="Scan in progress" width="440"/>
 <br/>
 <img src="desahogo_docs/screenshots/done-es.png" alt="Desahogo en español" width="880"/>
+</div>
+
+## Tools
+
+Beyond the scan, Desahogo has a sidebar with six tools (⌘1–⌘6):
+
+| Tool | What it does |
+| --- | --- |
+| **Recommendations** | Tells you *what to do* and does it with one click using each tool's official command: `docker system prune`, `brew cleanup`, `xcrun simctl delete unavailable`, old Xcode device support and archives, Downloads you haven't opened in 90 days and large files untouched for 6 months. Also lists local **Time Machine snapshots** and the purgeable space macOS hides from Finder. |
+| **Space map** | An interactive treemap of the whole disk. Click a folder to open it, follow the breadcrumbs back, reveal or trash any folder. |
+| **Duplicates** | Finds identical files by size, then by hash. Always keeps at least one copy, flags APFS clones (which free less space) and lets you choose which copies go to the Trash. |
+| **Uninstaller** | Removes an app together with its leftovers in `~/Library` (Application Support, Caches, Preferences, Containers…), matched exactly by bundle id or name. |
+| **Menu bar & alerts** | Free space always visible in the menu bar, quick actions, and a notification when you drop below your threshold (10 GB by default). |
+| **Settings** | Alert threshold, menu bar options, keep running when the window is closed, language. |
+
+**Safety first:** file removals always go to the Trash. Actions that delete permanently (Docker, Homebrew,
+simulators, snapshots) are labeled *Permanent*, show the exact command that will run and need an explicit
+confirmation. Commands come from a fixed allowlist; the interface only sends an ID.
+
+<div align="center">
+<img src="desahogo_docs/screenshots/recommendations.png" alt="Recommendations" width="440"/>
+<img src="desahogo_docs/screenshots/map.png" alt="Space map" width="440"/>
+<br/>
+<img src="desahogo_docs/screenshots/duplicates.png" alt="Duplicates" width="440"/>
+<img src="desahogo_docs/screenshots/uninstaller.png" alt="Uninstaller" width="440"/>
 </div>
 
 ## What quick clean does
@@ -141,6 +167,7 @@ Preview the UI in a browser with demo data (no Wails needed):
 ```bash
 cd desahogo_app/frontend && npm install && npm run dev
 # open http://localhost:5173/?demo=done   (scenes: idle, scanning, done, clean, cleaned)
+# add &section=recommendations|spaceMap|duplicates|uninstaller|settings to open a tool
 ```
 
 ## Tests
@@ -160,11 +187,15 @@ desahogo/
 │   ├── main.go                   composition root
 │   ├── internal/
 │   │   ├── domain/               categories, classifier, aggregation, cleanup rules (pure)
-│   │   ├── application/          use cases: Scan, QuickClean + ports
+│   │   ├── application/          use cases: Scan, QuickClean, Recommendations, Duplicates, Uninstaller, SpaceMap, Monitor + ports
 │   │   ├── infrastructure/
 │   │   │   ├── fswalk/           concurrent file walker and size meter
-│   │   │   └── macos/            Trash (NSFileManager), disk stats, Full Disk Access, window
-│   │   └── interfaces/desktop/   Wails bindings, scan events and menu
+│   │   │   ├── filehash/         head/tail and full hashing for duplicates
+│   │   │   ├── execrun/          allowlisted command runner (no shell)
+│   │   │   ├── appinfo/          app bundle metadata (Info.plist, last used)
+│   │   │   ├── settingsfile/     private JSON settings store
+│   │   │   └── macos/            Trash, disk and purgeable space, Full Disk Access, window, menu bar, notifications
+│   │   └── interfaces/desktop/   Wails bindings, events and menus
 │   └── frontend/                 React + TypeScript + Tailwind (atomic design, i18n)
 ├── desahogo_docs/                icon and screenshots
 ├── packaging/homebrew/           cask template

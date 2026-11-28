@@ -33,6 +33,10 @@ Desahogo touches people's files. Trust is the whole product, so these rules are 
 4. **Show before acting.** The user always sees what will be moved and how much space it frees before
    confirming.
 5. **Private by design.** No network calls, no telemetry, no analytics, no accounts.
+6. **Commands come from an allowlist.** External commands (Docker, Homebrew, `xcrun`, `tmutil`,
+   `osascript`) are built in Go from a fixed list, run without a shell through `execrun`, and the UI only
+   sends an ID. Anything that deletes permanently is marked permanent, shows the exact command and needs
+   explicit confirmation.
 
 Pull requests that weaken any of these rules will not be merged.
 
@@ -98,6 +102,9 @@ npm run dev
 ```
 
 Open `http://localhost:5173/?demo=done`. Available scenes: `idle`, `scanning`, `done`, `clean`, `cleaned`.
+Add `&section=recommendations|spaceMap|duplicates|uninstaller|settings` to open a tool. Extra demo
+parameters: `&expand=<id>` and `&confirm=<id>` (recommendations), `&dup=scanning|empty|confirm`
+(duplicates), `&apps=loading|empty|detail|confirm` (uninstaller), `&path=<folder>` (space map).
 The demo data lives in `src/lib/demo.ts`. Never put real paths or personal data there.
 
 ### Build and package
