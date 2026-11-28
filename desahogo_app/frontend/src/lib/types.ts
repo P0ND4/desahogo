@@ -388,3 +388,49 @@ export interface GrowthReport {
   /** Largest decrease first. */
   shrank: FolderDelta[]
 }
+
+/** A connected drive files can be moved to (domain.Volume). */
+export interface ExternalVolume {
+  name: string
+  mount: string
+  fsType: string
+  totalBytes: number
+  freeBytes: number
+  network: boolean
+  /** 'no_large_files' (FAT32), 'no_mac_metadata' (exFAT, FAT32) or 'network'. */
+  warnings: string[]
+}
+
+export type MovePhase = 'checking' | 'copying' | 'done'
+
+export interface MoveProgress {
+  phase: MovePhase | string
+  itemIndex: number
+  itemCount: number
+  bytesTotal: number
+  bytesCopied: number
+  bytesVerified: number
+  currentPath: string
+}
+
+export interface MovedItem {
+  source: string
+  destination: string
+  bytes: number
+  files: number
+}
+
+export interface MoveFailure {
+  path: string
+  reason: string
+  /** Set when the verified copy exists but the original could not go to the Trash. */
+  destination: string
+}
+
+export interface MoveResult {
+  volume: string
+  moved: MovedItem[]
+  movedBytes: number
+  failures: MoveFailure[]
+  warnings: CleanFailure[]
+}
