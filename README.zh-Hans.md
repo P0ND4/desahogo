@@ -256,9 +256,10 @@ desahogo/
 ├── desahogo_app/                 Wails desktop app
 │   ├── main.go                   composition root of the app
 │   ├── cmd/desahogo/             composition root of the command-line tool
-│   ├── internal/
-│   │   ├── domain/               categories, classifier, cleanup, recommendation, history and automatic cleanup rules (pure)
-│   │   ├── application/          use cases: Scan, QuickClean, Recommendations, Duplicates, Uninstaller, SpaceMap, History, AutoClean, Move, Monitor + ports
+│   ├── internal/                 one Go package per feature, tests next to the code
+│   │   ├── domain/               pure rules: category, cleanup, recommendation, history, autoclean, duplicates, apps, settings, volume
+│   │   ├── application/          use cases: scan (with space map and history), clean, recommendations, duplicates, uninstaller, autoclean, move, monitor
+│   │   │   └── ports/            interfaces the use cases depend on (Walker, TrashBin, DiskStats, …)
 │   │   ├── infrastructure/
 │   │   │   ├── fswalk/           concurrent file walker and size meter
 │   │   │   ├── filehash/         head/tail and full hashing for duplicates
@@ -268,11 +269,18 @@ desahogo/
 │   │   │   ├── settingsfile/     private JSON settings store
 │   │   │   ├── historyfile/      private snapshot and free space history store
 │   │   │   ├── autocleanlog/     private automatic cleanup run log
-│   │   │   └── macos/            Trash, disk and purgeable space, volumes, Full Disk Access, window, menu bar, notifications
+│   │   │   ├── loginitem/        LaunchAgent that opens Desahogo at login
+│   │   │   ├── oplock/           lock that keeps the app and the CLI from cleaning at the same time
+│   │   │   └── macos/            trash, system, volumes, syscmd, window, statusitem (menu bar), notify
 │   │   └── interfaces/
 │   │       ├── desktop/          Wails bindings, events and menus
 │   │       └── cli/              desahogo commands, flags and output
 │   └── frontend/                 React + TypeScript + Tailwind (atomic design, i18n)
+│       ├── src/app/              app container, providers and keyboard shortcuts
+│       ├── src/features/         one folder per section: components, containers, hooks, lib
+│       ├── src/shared/           atoms → templates, hooks and lib used by several features
+│       ├── src/i18n/             language catalogs and provider
+│       └── tests/                unit tests, mirroring src/
 ├── desahogo_docs/                icon and screenshots
 ├── packaging/homebrew/           cask and CLI formula templates
 ├── scripts/                      make-dmg.sh, make-cli.sh, update-cask.sh, changelog-section.sh
