@@ -3,6 +3,7 @@ package settingsfile
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/P0ND4/desahogo/desahogo_app/internal/domain"
@@ -14,7 +15,7 @@ func newStore(t *testing.T) Store {
 
 func TestLoadMissingFileReturnsDefaults(t *testing.T) {
 	got, err := newStore(t).Load()
-	if err != nil || got != domain.DefaultSettings() {
+	if err != nil || !got.Equal(domain.DefaultSettings()) {
 		t.Fatalf("Load() = %+v, %v; want defaults", got, err)
 	}
 }
@@ -29,7 +30,7 @@ func TestLoadCorruptFileReturnsDefaults(t *testing.T) {
 			t.Fatal(err)
 		}
 		got, err := s.Load()
-		if err != nil || got != domain.DefaultSettings() {
+		if err != nil || !got.Equal(domain.DefaultSettings()) {
 			t.Fatalf("Load(%q) = %+v, %v; want defaults", body, got, err)
 		}
 	}
@@ -45,20 +46,22 @@ func TestLoadKeepsDefaultsForMissingFieldsAndClamps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := domain.Settings{ThresholdGB: 100, AlertsEnabled: false, ShowInMenuBar: true, KeepInMenuBar: false}
-	if got != want {
+	want := domain.Settings{ThresholdGB: 100, AlertsEnabled: false, ShowInMenuBar: true, KeepInMenuBar: false,
+		AutoClean: domain.DefaultAutoCleanSettings()}
+	if !got.Equal(want) {
 		t.Fatalf("Load() = %+v, want %+v", got, want)
 	}
 }
 
 func TestSaveRoundTripsWithPrivatePermissions(t *testing.T) {
 	s := newStore(t)
-	want := domain.Settings{ThresholdGB: 25, AlertsEnabled: false, ShowInMenuBar: false, KeepInMenuBar: true}
+	want := domain.Settings{ThresholdGB: 25, AlertsEnabled: false, ShowInMenuBar: false, KeepInMenuBar: true,
+		AutoClean: domain.DefaultAutoCleanSettings()}
 	if err := s.Save(want); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.Load()
-	if err != nil || got != want {
+	if err != nil || !got.Equal(want) {
 		t.Fatalf("Load() after Save = %+v, %v; want %+v", got, err, want)
 	}
 	info, err := os.Stat(s.Path)
@@ -86,7 +89,8 @@ func TestSaveReplacesAtomicallyWithoutLeftovers(t *testing.T) {
 	if err := os.Chmod(s.Path, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	next := domain.Settings{ThresholdGB: 42, AlertsEnabled: true, ShowInMenuBar: true}
+	next := domain.Settings{ThresholdGB: 42, AlertsEnabled: true, ShowInMenuBar: true,
+		AutoClean: domain.DefaultAutoCleanSettings()}
 	if err := s.Save(next); err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +105,7 @@ func TestSaveReplacesAtomicallyWithoutLeftovers(t *testing.T) {
 	if info.Mode().Perm() != 0o600 {
 		t.Fatalf("replaced file mode = %o", info.Mode().Perm())
 	}
-	if got, _ := s.Load(); got != next {
+	if got, _ := s.Load(); !got.Equal(next) {
 		t.Fatalf("Load() = %+v, want %+v", got, next)
 	}
 }
@@ -120,5 +124,53 @@ func TestSaveFailsWhenTheDirectoryCannotBeCreated(t *testing.T) {
 func TestDefaultPath(t *testing.T) {
 	if got := DefaultPath("/Users/ana"); got != "/Users/ana/Library/Application Support/Desahogo/settings.json" {
 		t.Fatalf("DefaultPath = %q", got)
+	}
+}
+
+func TestAutoCleanSourcesDropPermanentAndUnknownIDsOnLoadAndSave(t *testing.T) {
+	s := newStore(t)
+	_ = os.MkdirAll(filepath.Dir(s.Path), 0o700)
+	raw := `{"autoClean": {"enabled": true, "frequency": "hourly", "hour": 30,
+		"sources": ["docker_prune", "user_logs", "brew_cleanup", "time_machine_snapshots", "nope", "old_downloads", "user_logs"]}}`
+	if err := os.WriteFile(s.Path, []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ac := got.AutoClean
+	if !ac.Enabled || ac.Frequency != domain.AutoCleanWeekly || ac.Hour != 23 || len(ac.Sources) != 1 || ac.Sources[0] != "user_logs" {
+		t.Fatalf("loaded auto clean = %+v", ac)
+	}
+
+	bad := domain.DefaultSettings()
+	bad.AutoClean.Sources = []string{"ollama_models", "conda_clean", "simulators_unavailable", "npm_cache"}
+	if err := s.Save(bad); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(s.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"ollama_models", "conda_clean", "simulators_unavailable"} {
+		if strings.Contains(string(data), id) {
+			t.Fatalf("saved file holds permanent source %s:\n%s", id, data)
+		}
+	}
+	if !strings.Contains(string(data), "npm_cache") {
+		t.Fatalf("saved file lost npm_cache:\n%s", data)
+	}
+}
+
+func TestLoadWithoutAutoCleanKeepsItsDefaults(t *testing.T) {
+	s := newStore(t)
+	_ = os.MkdirAll(filepath.Dir(s.Path), 0o700)
+	if err := os.WriteFile(s.Path, []byte(`{"thresholdGB": 12}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.Load()
+	if !got.Equal(domain.Settings{ThresholdGB: 12, AlertsEnabled: true, ShowInMenuBar: true, AutoClean: domain.DefaultAutoCleanSettings()}) {
+		t.Fatalf("Load() = %+v", got)
 	}
 }

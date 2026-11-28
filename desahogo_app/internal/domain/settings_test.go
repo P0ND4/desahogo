@@ -21,8 +21,9 @@ func TestNormalizedClampsTheThreshold(t *testing.T) {
 }
 
 func TestNormalizedKeepsTheSwitches(t *testing.T) {
-	s := Settings{ThresholdGB: 20, AlertsEnabled: false, ShowInMenuBar: false, KeepInMenuBar: true}
-	if got := s.Normalized(); got != s {
+	s := Settings{ThresholdGB: 20, AlertsEnabled: false, ShowInMenuBar: false, KeepInMenuBar: true,
+		AutoClean: DefaultAutoCleanSettings()}
+	if got := s.Normalized(); !got.Equal(s) {
 		t.Fatalf("normalized = %+v, want %+v", got, s)
 	}
 }
