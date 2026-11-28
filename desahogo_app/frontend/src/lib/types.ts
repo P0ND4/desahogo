@@ -274,3 +274,64 @@ export interface Settings {
   /** Closing the window hides the app instead of quitting it. */
   keepInMenuBar: boolean
 }
+
+/** Header of a scan snapshot kept by the history (Go domain.SnapshotSummary). */
+export interface SnapshotSummary {
+  id: string
+  /** RFC 3339 time. */
+  takenAt: string
+  diskTotal: number
+  diskFree: number
+  scannedBytes: number
+  scannedFiles: number
+}
+
+/** One reading of the startup disk's free space. */
+export interface FreeSample {
+  /** RFC 3339 time. */
+  at: string
+  free: number
+  total: number
+}
+
+export interface HistoryOverview {
+  /** Recorded scans, oldest first. */
+  snapshots: SnapshotSummary[]
+  /** Free space readings, oldest first. */
+  samples: FreeSample[]
+  defaultFromId: string
+  home: string
+}
+
+export type FolderStatus = 'grew' | 'shrank' | 'appeared' | 'disappeared'
+
+export interface FolderDelta {
+  path: string
+  /** Path with the home folder shown as "~". */
+  display: string
+  before: number
+  after: number
+  delta: number
+  status: FolderStatus
+}
+
+export interface CategoryDelta {
+  category: CategoryID
+  color: string
+  before: number
+  after: number
+  delta: number
+}
+
+export interface GrowthReport {
+  from: SnapshotSummary
+  to: SnapshotSummary
+  days: number
+  freeDelta: number
+  scannedDelta: number
+  categories: CategoryDelta[]
+  /** Largest growth first. */
+  grew: FolderDelta[]
+  /** Largest decrease first. */
+  shrank: FolderDelta[]
+}

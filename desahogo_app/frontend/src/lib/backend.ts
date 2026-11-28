@@ -3,7 +3,8 @@
 import * as App from '../../wailsjs/go/desktop/App'
 import {EventsOn, WindowToggleMaximise} from '../../wailsjs/runtime/runtime'
 import type {
-  AppDetail, CleanPreview, CleanResult, DuplicateProgress, DuplicatesReport, DuplicatesTrashResult, InstalledApp, Overview,
+  AppDetail, CleanPreview, CleanResult, DuplicateProgress, DuplicatesReport, DuplicatesTrashResult, GrowthReport,
+  HistoryOverview, InstalledApp, Overview,
   RecommendationResult, RecommendationsReport, ScanProgress, ScanResult, Settings, SpaceFolder, UninstallResult,
 } from './types'
 import {parseSection, type SectionId} from './navigation'
@@ -13,6 +14,7 @@ import {
   demoRecommendationBytes, demoRecommendations, demoResult, demoScanStartedAgoMs, demoTrashDuplicates, demoAppDetail,
   demoAppSizes, demoApps, demoUninstall, demoExploreFolder, demoForgetFolder,
 } from './demo'
+import {demoCompare, demoHistory} from './demoHistory'
 
 export interface Backend {
   getOverview(): Promise<Overview>
@@ -47,6 +49,10 @@ export interface Backend {
   uninstallApp(appPath: string, leftovers: string[]): Promise<UninstallResult>
   /** Read-only: a folder of the last full scan with its largest children (from memory, not the disk). */
   exploreFolder(path: string): Promise<SpaceFolder>
+  /** Recorded scans and the free space series. */
+  getHistory(): Promise<HistoryOverview>
+  /** What grew and shrank between two recorded scans; '' means latest (to) or the default baseline (from). */
+  compareSnapshots(fromId: string, toId: string): Promise<GrowthReport>
   /** Menu bar and low-space alert settings. */
   getSettings(): Promise<Settings>
   /** Saves and applies the settings; returns them as stored (threshold clamped). */
@@ -89,6 +95,8 @@ const wailsBackend: Backend = {
   getAppLeftovers: path => App.GetAppLeftovers(path),
   uninstallApp: (path, leftovers) => App.UninstallApp(path, leftovers),
   exploreFolder: path => App.ExploreFolder(path) as Promise<SpaceFolder>,
+  getHistory: () => App.GetHistory() as Promise<HistoryOverview>,
+  compareSnapshots: (fromId, toId) => App.CompareSnapshots(fromId, toId) as Promise<GrowthReport>,
   getSettings: () => App.GetSettings(),
   saveSettings: s => App.SaveSettings(s),
   testAlert: () => App.TestAlert(),
@@ -173,6 +181,8 @@ function createDemoBackend(): Backend {
       return demoUninstall(path, leftovers)
     },
     exploreFolder: async path => (await wait(120), demoExploreFolder(path)),
+    getHistory: async () => (await wait(200), demoHistory(demoHistoryParam === 'empty')),
+    compareSnapshots: async (fromId, toId) => (await wait(150), demoCompare(fromId, toId)),
     getSettings: async () => ({...settings}),
     saveSettings: async next => {
       settings = withSetting(next, 'thresholdGB', next.thresholdGB)
@@ -241,6 +251,11 @@ export const demoDuplicatesInitial = (() => {
 export const demoUninstallerParam: string | null = inWails
   ? null
   : new URLSearchParams(window.location.search).get('apps')
+
+/** Demo state of the History section: `&history=empty` keeps a single scan. */
+export const demoHistoryParam: string | null = inWails
+  ? null
+  : new URLSearchParams(window.location.search).get('history')
 
 /** Demo-only deep link for the Space map: `&path=<folder>` opens that folder first. */
 export const demoSpaceMapPath: string | null = inWails
