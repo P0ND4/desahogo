@@ -99,6 +99,7 @@ type uninstFixture struct {
 	home, apps string
 	procs      *fakeProcesses
 	bin        *uninstBin
+	finder     *fakeFinder
 	svc        *uninstaller.UninstallerService
 }
 
@@ -116,7 +117,7 @@ func newUninstFixture(t *testing.T) *uninstFixture {
 	t.Helper()
 	home := t.TempDir()
 	apps := filepath.Join(home, "Applications")
-	f := &uninstFixture{home: home, apps: apps, procs: &fakeProcesses{}, bin: &uninstBin{fail: map[string]error{}}}
+	f := &uninstFixture{home: home, apps: apps, procs: &fakeProcesses{}, bin: &uninstBin{fail: map[string]error{}}, finder: &fakeFinder{}}
 	f.svc = uninstaller.NewUninstallerService(uninstaller.UninstallerDeps{
 		Home:      home,
 		Roots:     []uninstaller.AppRoot{{Path: apps, Nested: true}, {Path: filepath.Join(home, "Missing")}},
@@ -126,6 +127,7 @@ func newUninstFixture(t *testing.T) *uninstFixture {
 		Processes: f.procs,
 		Usage:     fakeUsage{filepath.Join(apps, "Bar.app"): time.UnixMilli(1_700_000_000_000)},
 		Bin:       f.bin,
+		Finder:    f.finder,
 		Workers:   2,
 	})
 	return f
@@ -426,6 +428,7 @@ func TestUninstallKeepsLeftoversWhenTheAppCannotMove(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.bin.fail[bar] = errors.New("permission denied")
+	f.finder.err = errors.New("permission denied") // Finder could not move it either
 	res, err := f.svc.Uninstall(context.Background(), bar, want)
 	if err != nil {
 		t.Fatal(err)
@@ -475,5 +478,69 @@ func TestLeftoversSayWhetherTheyMatchedByBundleIDOrName(t *testing.T) {
 	res, err := f.svc.Uninstall(context.Background(), code, []string{filepath.Join(lib, "Application Support", "Code")})
 	if err != nil || !res.AppMoved || res.MovedItems != 2 {
 		t.Fatalf("uninstall = %+v, %v", res, err)
+	}
+}
+
+// fakeFinder records the apps it was asked to move with Finder's password prompt.
+type fakeFinder struct {
+	asked []string
+	err   error
+}
+
+func (f *fakeFinder) TrashWithFinder(_ context.Context, path string) error {
+	f.asked = append(f.asked, path)
+	return f.err
+}
+
+// Apps installed by a .pkg belong to root: the plain Trash API is refused, so
+// Finder (which asks for the administrator password) moves them instead.
+func TestUninstallAsksFinderForAppsTheUserMayNotMove(t *testing.T) {
+	f := newUninstFixture(t)
+	bar := makeApp(t, f.apps, "Bar.app", "com.foo.Bar", "Bar", "1", 500)
+	want := leftoverHome(t, f.home)
+	f.bin.fail[bar] = errors.New("\u201cBar\u201d couldn\u2019t be moved to the trash because you don\u2019t have permission to access it.")
+	if _, err := f.svc.List(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	res, err := f.svc.Uninstall(context.Background(), bar, want[:1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.finder.asked) != 1 || f.finder.asked[0] != bar {
+		t.Fatalf("finder asked = %v, want exactly the app", f.finder.asked)
+	}
+	if !res.AppMoved || len(res.Failures) != 0 || res.MovedItems != 2 {
+		t.Fatalf("result = %+v", res)
+	}
+}
+
+func TestUninstallDoesNotAskFinderForOtherErrors(t *testing.T) {
+	f := newUninstFixture(t)
+	bar := makeApp(t, f.apps, "Bar.app", "com.foo.Bar", "Bar", "1", 500)
+	f.bin.fail[bar] = errors.New("the volume is read-only")
+	if _, err := f.svc.List(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	res, _ := f.svc.Uninstall(context.Background(), bar, nil)
+	if len(f.finder.asked) != 0 || res.AppMoved || len(res.Failures) != 1 {
+		t.Fatalf("asked=%v result=%+v", f.finder.asked, res)
+	}
+}
+
+func TestUninstallKeepsLeftoversWhenTheUserCancelsFinder(t *testing.T) {
+	f := newUninstFixture(t)
+	bar := makeApp(t, f.apps, "Bar.app", "com.foo.Bar", "Bar", "1", 500)
+	want := leftoverHome(t, f.home)
+	f.bin.fail[bar] = errors.New("you don't have permission to access it")
+	f.finder.err = errors.New("User canceled.")
+	if _, err := f.svc.List(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	res, _ := f.svc.Uninstall(context.Background(), bar, want[:2])
+	if res.AppMoved || len(res.Failures) != 1 || res.Failures[0].Reason != "User canceled." {
+		t.Fatalf("result = %+v", res)
+	}
+	if len(f.bin.moved) != 0 {
+		t.Fatalf("leftovers must stay when the app was not moved: %v", f.bin.moved)
 	}
 }

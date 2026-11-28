@@ -28,6 +28,13 @@ type SizeMeter interface {
 	Size(ctx context.Context, path string) (int64, error)
 }
 
+// FinderTrash moves an item to the Trash through Finder, which asks for the
+// administrator password when the item belongs to another user (root-owned
+// apps installed by a .pkg).
+type FinderTrash interface {
+	TrashWithFinder(ctx context.Context, path string) error
+}
+
 // TrashBin moves items to the macOS Trash and empties it.
 type TrashBin interface {
 	Trash(path string) error
