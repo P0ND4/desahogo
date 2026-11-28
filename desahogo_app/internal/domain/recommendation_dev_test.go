@@ -288,3 +288,16 @@ func TestAllRecommendationIDsAreUniqueAndKnown(t *testing.T) {
 		}
 	}
 }
+
+func TestParseCondaPkgsDirsKeepsAbsolutePaths(t *testing.T) {
+	got, err := ParseCondaPkgsDirs(`{"conda_version":"24.1.2","pkgs_dirs":["/Users/you/miniconda3/pkgs","relative/pkgs","/Users/you/.conda/pkgs",""]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, []string{"/Users/you/miniconda3/pkgs", "/Users/you/.conda/pkgs"}) {
+		t.Fatalf("got %v", got)
+	}
+	if _, err := ParseCondaPkgsDirs("conda: command not found"); err == nil {
+		t.Fatal("expected an error")
+	}
+}
