@@ -26,9 +26,9 @@ static char* trashItem(const char* path) {
 import "C"
 
 import (
+	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"strings"
 	"unsafe"
 )
@@ -50,7 +50,7 @@ func (TrashBin) Trash(path string) error {
 // Empty asks Finder to empty the Trash. macOS shows an Automation permission
 // prompt the first time.
 func (TrashBin) Empty() error {
-	out, err := exec.Command("osascript", "-e", `tell application "Finder" to empty trash`).CombinedOutput()
+	out, err := systemCommand(context.Background(), "osascript", "-e", `tell application "Finder" to empty trash`).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("empty trash: %s", strings.TrimSpace(string(out)))
 	}
