@@ -1,6 +1,7 @@
 // Package filecopy copies file and folder trees to another volume and proves
-// every copied file matches its original. It never modifies or removes the
-// source, never follows symlinks and never overwrites anything.
+// every copied file matches its original, data and metadata (extended
+// attributes, ACLs). It never modifies or removes the source, never follows
+// symlinks and never overwrites anything.
 package filecopy
 
 import (
@@ -33,6 +34,10 @@ type Copier struct {
 	Hasher application.ContentHasher
 	// wrap lets tests alter the stream written for a source file.
 	wrap func(w io.Writer, srcPath string) io.Writer
+	// afterMeta lets tests alter a copy's metadata before it is verified.
+	afterMeta func(dst string)
+	// fsType lets tests pretend the destination has another file system.
+	fsType func(dir string) string
 }
 
 var _ application.TreeCopier = Copier{}
@@ -72,29 +77,42 @@ func (Copier) Plan(ctx context.Context, src string) (application.CopyPlan, error
 
 // dirMeta is restored on a copied folder once its contents are in place.
 type dirMeta struct {
+	src   string
 	path  string
 	mode  os.FileMode
 	atime time.Time
 	mtime time.Time
+	flags uint32
 }
 
 type job struct {
-	ctx      context.Context
-	hasher   application.ContentHasher
-	wrap     func(io.Writer, string) io.Writer
-	progress func(application.CopyProgress)
-	created  []string
-	dirs     []dirMeta
-	rep      application.CopyReport
-	p        application.CopyProgress
+	ctx       context.Context
+	hasher    application.ContentHasher
+	wrap      func(io.Writer, string) io.Writer
+	afterMeta func(string)
+	// fsType is the destination's file system; strictMeta is set when it
+	// stores extended attributes natively, so losing one fails the copy.
+	fsType     string
+	strictMeta bool
+	progress   func(application.CopyProgress)
+	created    []string
+	dirs       []dirMeta
+	rep        application.CopyReport
+	p          application.CopyProgress
 }
 
 // Copy copies src to dst, which must not exist, and verifies every regular
 // file. On any error or cancellation it removes, newest first, only the paths
 // it created; a folder that someone else added files to is left in place.
 func (c Copier) Copy(ctx context.Context, src, dst string, progress func(application.CopyProgress)) (application.CopyReport, error) {
-	j := &job{ctx: ctx, hasher: c.Hasher, wrap: c.wrap, progress: progress,
+	j := &job{ctx: ctx, hasher: c.Hasher, wrap: c.wrap, afterMeta: c.afterMeta, progress: progress,
 		rep: application.CopyReport{Warnings: []application.CleanFailure{}}}
+	fsType := c.fsType
+	if fsType == nil {
+		fsType = fsTypeOf
+	}
+	j.fsType = fsType(filepath.Dir(filepath.Clean(dst)))
+	j.strictMeta = nativeMetadata(j.fsType)
 	if j.hasher == nil {
 		j.hasher = filehash.Hasher{}
 	}
@@ -157,8 +175,12 @@ func (j *job) copyDir(src, dst string, info os.FileInfo) error {
 			return err
 		}
 	}
+	if err := j.copyMeta(src, dst); err != nil {
+		return err
+	}
 	// Children first, so restoring a parent's time is not undone by a child.
-	j.dirs = append(j.dirs, dirMeta{path: dst, mode: info.Mode().Perm(), atime: accessTime(info), mtime: info.ModTime()})
+	j.dirs = append(j.dirs, dirMeta{src: src, path: dst, mode: info.Mode().Perm(), atime: accessTime(info),
+		mtime: info.ModTime(), flags: flagsOf(info)})
 	return nil
 }
 
@@ -197,12 +219,21 @@ func (j *job) copyFile(src, dst string, info os.FileInfo) error {
 	if err := j.verify(dst, written, sum); err != nil {
 		return err
 	}
+	copyXattrs(src, dst)
 	if err := os.Chmod(dst, info.Mode().Perm()); err != nil {
 		j.warn(src, "permissions not kept: "+err.Error())
 	}
 	if err := os.Chtimes(dst, accessTime(info), info.ModTime()); err != nil {
 		j.warn(src, "dates not kept: "+err.Error())
 	}
+	_ = copyACL(src, dst)
+	if j.afterMeta != nil {
+		j.afterMeta(dst)
+	}
+	if err := j.verifyMeta(src, dst); err != nil {
+		return err
+	}
+	j.restoreFlags(src, dst, flagsOf(info))
 	j.rep.Files++
 	j.rep.Bytes += written
 	return nil
@@ -275,6 +306,7 @@ func (j *job) restoreDirs() {
 		if err := os.Chtimes(d.path, d.atime, d.mtime); err != nil {
 			j.warn(d.path, "dates not kept: "+err.Error())
 		}
+		j.restoreFlags(d.src, d.path, d.flags)
 	}
 }
 
