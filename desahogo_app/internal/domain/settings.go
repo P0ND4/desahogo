@@ -1,5 +1,7 @@
 package domain
 
+import "slices"
+
 // Limits and defaults of the low-space alert threshold, in decimal gigabytes
 // (as Finder counts them).
 const (
@@ -19,17 +21,30 @@ type Settings struct {
 	ShowInMenuBar bool `json:"showInMenuBar"`
 	// KeepInMenuBar hides the window instead of quitting when it is closed.
 	KeepInMenuBar bool `json:"keepInMenuBar"`
+	// AutoClean schedules the automatic cleanup (Trash-only sources).
+	AutoClean AutoCleanSettings `json:"autoClean"`
 }
 
 // DefaultSettings are used on first launch and when the saved file is unreadable.
 func DefaultSettings() Settings {
-	return Settings{ThresholdGB: DefaultThresholdGB, AlertsEnabled: true, ShowInMenuBar: true}
+	return Settings{ThresholdGB: DefaultThresholdGB, AlertsEnabled: true, ShowInMenuBar: true,
+		AutoClean: DefaultAutoCleanSettings()}
 }
 
-// Normalized returns the settings with the threshold clamped to its limits.
+// Normalized returns the settings with the threshold clamped to its limits and
+// the automatic cleanup limited to allowed sources.
 func (s Settings) Normalized() Settings {
 	s.ThresholdGB = min(max(s.ThresholdGB, MinThresholdGB), MaxThresholdGB)
+	s.AutoClean = s.AutoClean.Normalized()
 	return s
+}
+
+// Equal reports whether two settings hold the same values.
+func (s Settings) Equal(o Settings) bool {
+	a, b := s.AutoClean, o.AutoClean
+	return s.ThresholdGB == o.ThresholdGB && s.AlertsEnabled == o.AlertsEnabled &&
+		s.ShowInMenuBar == o.ShowInMenuBar && s.KeepInMenuBar == o.KeepInMenuBar &&
+		a.SameSchedule(b) && a.Weekday == b.Weekday && a.Day == b.Day && slices.Equal(a.Sources, b.Sources)
 }
 
 // ThresholdBytes is the alert threshold in bytes.

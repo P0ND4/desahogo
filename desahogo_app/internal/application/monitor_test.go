@@ -154,7 +154,7 @@ func TestMonitorLoadsSettingsAndFallsBackToDefaults(t *testing.T) {
 	}
 	f.store.loadErr = errors.New("permission denied")
 	m := NewMonitorService(MonitorDeps{Disk: f.disk, Store: f.store, Notifier: f.notifier, Presenter: f.presenter})
-	if got := m.Settings(); got != domain.DefaultSettings() {
+	if got := m.Settings(); !got.Equal(domain.DefaultSettings()) {
 		t.Fatalf("settings after a load error = %+v, want defaults", got)
 	}
 }
@@ -291,7 +291,7 @@ func TestSaveSettingsKeepsPreviousOnStoreError(t *testing.T) {
 	if _, err := f.monitor.SaveSettings(context.Background(), domain.Settings{ThresholdGB: 40}); err == nil {
 		t.Fatal("want the store error")
 	}
-	if got := f.monitor.Settings(); got != domain.DefaultSettings() {
+	if got := f.monitor.Settings(); !got.Equal(domain.DefaultSettings()) {
 		t.Fatalf("settings changed after a failed save: %+v", got)
 	}
 }

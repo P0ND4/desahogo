@@ -74,14 +74,14 @@ func newSettingsFixture() *settingsFixture {
 func TestGetAndSaveSettings(t *testing.T) {
 	f := newSettingsFixture()
 	got, err := f.app.GetSettings()
-	if err != nil || got != domain.DefaultSettings() {
+	if err != nil || !got.Equal(domain.DefaultSettings()) {
 		t.Fatalf("GetSettings = %+v, %v", got, err)
 	}
 	saved, err := f.app.SaveSettings(domain.Settings{ThresholdGB: 0, AlertsEnabled: true, KeepInMenuBar: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if saved.ThresholdGB != 1 || f.store.saved != saved {
+	if saved.ThresholdGB != 1 || !f.store.saved.Equal(saved) {
 		t.Fatalf("saved %+v, store has %+v", saved, f.store.saved)
 	}
 	if len(f.hide) != 1 || !f.hide[0] {
